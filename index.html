@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.41">
+  <meta name="app-version" content="12.42">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -13979,13 +13979,18 @@
     function dcxMonFile(pre, m) { let c = dcxFileKeep.get(pre); if (!c) dcxFileKeep.set(pre, c = new Map()); let f = c.get(m); if (!f) c.set(m, f = pre + dcxMonKey(m) + ".json"); return f; }
     const dcxMonOf = sec => { const d = new Date(sec * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
     const dcxLo = (d, t) => { let a = 0, b = d.length / 5; while (a < b) { const m = (a + b) >> 1; if (d[m * 5] < t) a = m + 1; else b = m; } return a * 5; };
-    function dcxWalk(sig, hold) {
+    // A coin's months already found for a walk, by month number, until the file list changes (v12.42): 400,000 walks ask for the same few thousand.
+    const dcxGot = { of: null, m: new Map() };
+    function dcxGotOf(pre) { if (dcxGot.of !== dcxIx) { dcxGot.of = dcxIx; dcxGot.m.clear(); } let a = dcxGot.m.get(pre); if (!a) dcxGot.m.set(pre, a = { m0: dcxMonOf(0), d: [] }); return a; }
+    // at: the alert's time when the caller has it (a search does).
+    function dcxWalk(sig, hold, at) {
       const c = dcxIx && dcxCoin(tgtSym(sig.symbol));
       if (!c) return { slow: 1 };
-      const now = Date.now(), t0 = tgtAlertMs(sig), tfMs = tfMinutes(sig.timeframe) * 60000, resMs = TGT_RES * 60000, res = TGT_RES * 60, pre = c.base + ".15m.";
+      const now = Date.now(), t0 = at === undefined ? tgtAlertMs(sig) : at, tfMs = tfMinutes(sig.timeframe) * 60000, resMs = TGT_RES * 60000, res = TGT_RES * 60, pre = c.base + ".15m.";
       // A month's rows: null = the branch has none, undefined = not read yet (miss says which).
       let miss = "";
-      const month = m => { const f = dcxMonFile(pre, m); if (!dcxIx[f]) return null; const b = dcxMem[f]; if (b && b.d && b.sha === dcxIx[f]) return b.d; miss = f; return undefined; };
+      const G = dcxGotOf(pre), gd = G.d, m0 = G.m0;
+      const month = m => { const had = gd[m - m0]; if (had !== undefined) return had; const f = dcxMonFile(pre, m); if (!dcxIx[f]) return (gd[m - m0] = null); const b = dcxMem[f]; if (b && b.d && b.sha === dcxIx[f]) return (gd[m - m0] = b.d); miss = f; return undefined; };
       // No candle in the day before the alert: a miss (tgtOne).
       if (t0 < now - 86400000) {
         const a = Math.floor(Math.floor((t0 - 86400000) / 1000) / res) * res, b = Math.ceil(t0 / 1000);
@@ -14006,7 +14011,7 @@
         if (!d || !d.length) continue;
         if (d[0] < was) return { slow: 1 };
         was = d[d.length - 5];
-        for (let i = dcxLo(d, from); i < d.length; i += 5) {
+        for (let i = d[0] >= from ? 0 : dcxLo(d, from); i < d.length; i += 5) {
           if (d[i] > until) { over = true; break; }
           any = true;
           const t = d[i] * 1000;
@@ -19229,7 +19234,11 @@
     // Months (by the alert's date) with trades, and how many of them lost.
     function bsMonths(ds, rs) {
       let mk = "", mt = 0, mneg = 0, mn = 0;
-      for (let i = 0; i < rs.length; i++) { if (i && ds[i] === ds[i - 1]) { mt += rs[i]; continue; } const m = String(ds[i] || "").slice(0, 7); if (m !== mk) { if (mk) { mn++; if (mt < -1e-9) mneg++; } mk = m; mt = 0; } mt += rs[i]; }
+      // Months as numbers, 0 for none (Best settings, v12.42).
+      if (ds instanceof Int32Array) {
+        mk = 0;
+        for (let i = 0; i < rs.length; i++) { const m = ds[i]; if (m !== mk) { if (mk) { mn++; if (mt < -1e-9) mneg++; } mk = m; mt = 0; } mt += rs[i]; }
+      } else for (let i = 0; i < rs.length; i++) { if (i && ds[i] === ds[i - 1]) { mt += rs[i]; continue; } const m = String(ds[i] || "").slice(0, 7); if (m !== mk) { if (mk) { mn++; if (mt < -1e-9) mneg++; } mk = m; mt = 0; } mt += rs[i]; }
       if (mk) { mn++; if (mt < -1e-9) mneg++; }
       return { mneg, mn };
     }
@@ -19611,7 +19620,7 @@
     // T: the trades in the order they came, as places in ck (the clock) and dn (the dates); sp: one of bsSpan's.
     function bsFreq(T, ck, dn, sp) {
       let p = sp.a, w = 0, n = 0, was = -1;
-      for (const i of T) { const t = ck[i]; if (t !== t) continue; if (t > p) { if (t - p > w) w = t - p; p = t; } if (dn[i] !== was) { was = dn[i]; n++; } }
+      for (let j = 0; j < T.length; j++) { const i = T[j], t = ck[i]; if (t !== t) continue; if (t > p) { if (t - p > w) w = t - p; p = t; } if (dn[i] !== was) { was = dn[i]; n++; } }
       return bsOften(sp, n, Math.max(w, sp.z - p), Math.max(0, sp.z - p));
     }
     const bsOften = (sp, tdays, wait, now) => ({ days: sp.d, tdays, every: tdays ? sp.d / tdays : null, wait, now });
@@ -19739,7 +19748,7 @@
       try { c = bsPick(ctx.stay ? bsFix(ctx.start, ctx) : ctx.start, all); } finally { ctx.uniOn = false; }
       const pairs = bsWith(c, () => inSigScope(() => bsPairs(ctx.raw, ctx.range, null, true, null, true).pairs));
       const rows = pairs.map((pr, j) => ({ pr, j, k: sbtWhen(pr.signal) + "\u0000" + String(pr.signal.key || "") })).sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : a.j - b.j);
-      const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), dn: Int32Array.from(rows, x => bsDn(x.pr.signal.date)), ck: {}, at: new Map() };
+      const u = { pairs: rows.map(x => x.pr), j: rows.map(x => x.j), date: rows.map(x => x.pr.signal.date), mon: rows.map(x => String(x.pr.signal.date || "").slice(0, 7)), mi: bsMonIds(rows), dn: Int32Array.from(rows, x => bsDn(x.pr.signal.date)), ck: {}, at: new Map() };
       rows.forEach((x, i) => u.at.set(bsId(x.pr.signal), i));
       u.ok = u.at.size === rows.length && u.date.every((d, i) => !i || !(u.date[i - 1] > d));
       return (ctx.U[lvl] = u);
@@ -19925,7 +19934,7 @@
     // walk in .w; null: no walk here (no stop, prices not read), so the tab's own way says why.
     function bsPlayer(u, hold) {
       const r = sigSlOn(), p = sigEarlyOn(), tp = hold === "tp", candles = !!r && (r.mode === "wick" || r.mode === "body" || r.mode === "near"), sync = syncReady(), mem = tgtCache();
-      const K = u.pk && u.pk.dm === dcxMeta && u.pk.dl === demoLive ? u.pk : (u.pk = { dm: dcxMeta, dl: demoLive, src: u.pairs.map(pr => sigCandleSrc(pr.signal)), late: u.pairs.map(pr => tgtLate(pr.signal)), slc: [] });
+      const K = u.pk && u.pk.dm === dcxMeta && u.pk.dl === demoLive ? u.pk : (u.pk = { dm: dcxMeta, dl: demoLive, src: u.pairs.map(pr => sigCandleSrc(pr.signal)), late: u.pairs.map(pr => tgtLate(pr.signal)), ms: u.pairs.map(pr => tgtAlertMs(pr.signal)), slc: [] });
       const play = i => {
         const g0 = u.pairs[i].signal, src = K.src[i];
         let stop = g0.stop, entry = signalEntry(g0), eePct, eeBase;
@@ -19936,7 +19945,7 @@
         const k = tgtKeyNow(g) + (tp ? "|tp" : "") + (K.late[i] ? "|ab" : "") + (src ? "|dcx" : "");
         let w = mem[k] || tgtLive[k];
         if (!w) {
-          if (isNseSig(g)) w = nseWalk(g, hold); else if (src && sync) w = dcxWalk(g, hold);
+          if (isNseSig(g)) w = nseWalk(g, hold); else if (src && sync) w = dcxWalk(g, hold, K.ms[i]);
           if (!w || w.slow || w.miss) return null;
           if (BS.prog) BS.prog.reads++;
         }
@@ -19981,6 +19990,12 @@
     }
     // Settings -> the tab's numbers (sync), from the kept results; null when the exact way is needed.
     // tr / te: the older and newest part (ctx.cut), so every mix scored carries both.
+    // Each alert's month as a number, 0 for none.
+    function bsMonIds(rows) { const ids = new Map([["", 0]]); return Int32Array.from(rows, x => { const m = String(x.pr.signal.date || "").slice(0, 7); let v = ids.get(m); if (v === undefined) ids.set(m, v = ids.size); return v; }); }
+    // The lists one mix is counted from, used again for the next (v12.42): with 44,000 alerts growing five new ones for every mix, and a
+    // copy of each per part, was a fifth of a search. Nothing keeps them: bsStats and bsFreq return numbers.
+    let bsBuf = null;
+    function bsBufOf(n) { if (!bsBuf || bsBuf.n < n) bsBuf = { n, r: new Float64Array(n), p: new Float64Array(n), m: new Int32Array(n), d: new Int32Array(n), t: new Int32Array(n) }; return bsBuf; }
     function bsFast(c, ctx) {
       const u = bsUni(ctx, bsL1(c));
       if (!u.ok) return null;
@@ -19990,27 +20005,28 @@
       // before it, and those searches rank by the older part alone, so the later alerts are not played at all (st and te are null then).
       const cut = ctx.cut, cut2 = ctx.cut2, part = !!(ctx.upTo && cut), f00 = part ? f0.subarray(0, bsUpTo(u, f0, cut)) : f0;
       // Held to one kind of day, the other days' results are read only where the Losing phase or a limit hangs on them.
-      const e0 = bsRule(c, ctx), lpc = bsLpFull(c, ctx), lim = bsLimited(c), fr = lpc || lim ? f00 : bsDay(f00, u, c.bsPhase), need = bsFill(c, ctx, e0, fr), f1 = lim ? bsLimit(c, u, e0, fr) : fr, lx = lpc ? bsLpCut(lpc, u, e0, f1, bsLpE2(lpc, c, ctx, f1, need)) : null, f = bsDay(lx ? lx.f : f1, u, c.bsPhase), e = lx ? lx.e : e0, rs = [], ps = [], ds = [], dn = [], T = [], t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
+      const e0 = bsRule(c, ctx), lpc = bsLpFull(c, ctx), lim = bsLimited(c), fr = lpc || lim ? f00 : bsDay(f00, u, c.bsPhase), need = bsFill(c, ctx, e0, fr), f1 = lim ? bsLimit(c, u, e0, fr) : fr, lx = lpc ? bsLpCut(lpc, u, e0, f1, bsLpE2(lpc, c, ctx, f1, need)) : null, f = bsDay(lx ? lx.f : f1, u, c.bsPhase), e = lx ? lx.e : e0, B = bsBufOf(f.length), rs = B.r, ps = B.p, ds = B.m, dn = B.d, T = B.t, t1 = { n: 0, tot: 0 }, t2 = { n: 0, tot: 0 };
       const sp = bsSpan(ctx, f0.cov, c.bsPhase), ck = bsCk(u, ctx, c.bsPhase), bx = sigBigR();   // Big wins left out last, as the tab (bsEval)
       // The alerts stand in order of their dates (bsUni), so the newest part starts at one place: xr, xp and xt say where in each list.
       const n0 = cut ? bsUpTo(u, f, cut) : f.length, n1 = cut2 ? bsUpTo(u, f, cut2) : 0;
-      let alerts = 0, xr = 0, xp = 0, xt = 0;
-      for (let j = 0; j < f.length; j++) {
-        if (j === n0) { xr = rs.length; xp = ps.length; xt = T.length; }
-        const i = f[j], s = e.s[i];
+      let alerts = 0, xr = 0, xp = 0, xt = 0, nr = 0, np = 0, nt = 0;
+      const er = e.r, ep = e.p, es = e.s, mi = u.mi, ud = u.dn, N = f.length;
+      for (let j = 0; j < N; j++) {
+        if (j === n0) { xr = nr; xp = np; xt = nt; }
+        const i = f[j], s = es[i];
         if (s & 4) continue;
         alerts++;
-        if (!(s & 34) || (s & 2 && bx && e.r[i] > bx)) continue;
-        T.push(i);
+        if (!(s & 34) || (s & 2 && bx && er[i] > bx)) continue;
+        T[nt++] = i;
         if (!(s & 2)) continue;
-        const r = e.r[i], p = e.p[i];
-        rs.push(r); ds.push(u.mon[i]); dn.push(u.dn[i]);
+        const r = er[i], p = ep[i];
+        rs[nr] = r; ds[nr] = mi[i]; dn[nr++] = ud[i];
         if (cut2 && j < n0) { const t = j < n1 ? t1 : t2; t.n++; t.tot += r; }
-        if (p === p) ps.push(p);
+        if (p === p) ps[np++] = p;
       }
-      if (n0 >= f.length) { xr = rs.length; xp = ps.length; xt = T.length; }
-      const of = (k, al, a, z, pa, pz, ta, tz) => { const all = a === 0 && z === rs.length && pa === 0 && pz === ps.length && ta === 0 && tz === T.length, q = (L, x, y) => all ? L : L.slice(x, y); return Object.assign(bsStats(q(rs, a, z), q(ps, pa, pz), al, q(ds, a, z), q(dn, a, z)), bsFreq(q(T, ta, tz), ck, u.dn, sp[k])); };
-      return { need, st: part ? null : of("st", alerts, 0, rs.length, 0, ps.length, 0, T.length), tr: cut ? of("tr", null, 0, xr, 0, xp, 0, xt) : null, te: cut && !part ? of("te", null, xr, rs.length, xp, ps.length, xt, T.length) : null, t1: cut2 ? t1 : null, t2: cut2 ? t2 : null };
+      if (n0 >= N) { xr = nr; xp = np; xt = nt; }
+      const of = (k, al, a, z, pa, pz, ta, tz) => Object.assign(bsStats(rs.subarray(a, z), ps.subarray(pa, pz), al, ds.subarray(a, z), dn.subarray(a, z)), bsFreq(T.subarray(ta, tz), ck, ud, sp[k]));
+      return { need, st: part ? null : of("st", alerts, 0, nr, 0, np, 0, nt), tr: cut ? of("tr", null, 0, xr, 0, xp, 0, xt) : null, te: cut && !part ? of("te", null, xr, nr, xp, np, xt, nt) : null, t1: cut2 ? t1 : null, t2: cut2 ? t2 : null };
     }
     // How many of the places f stand on a date up to cut (bsUni's list is in order of its dates).
     function bsUpTo(u, f, cut) {
@@ -22200,6 +22216,9 @@
     // memory (a full Deep search takes about 2 GB; browsers often say 8 for any more than that, so 3 needs 16 said).
     // A phone, or a browser that does not say its memory (Safari), does one unless you pick more.
     const BS_LANES = 3, BS_LANES_KEY = "vj.bsLanes";
+    // A search cut off by the browser took one core away for good (bsBeatRead), down to 1, and a search of 44,000 alerts on 1 core takes twice as
+    // long. Searches take far less memory since v12.41, so a 1 from before then goes back to the default, once (v12.42).
+    try { if (!localStorage.getItem("vj.bsLanes42")) { localStorage.setItem("vj.bsLanes42", "1"); if (localStorage.getItem(BS_LANES_KEY) === "1") localStorage.removeItem(BS_LANES_KEY); } } catch (e) { /* the default */ }
     function bsLanes() {
       let v = 0; try { v = +localStorage.getItem(BS_LANES_KEY); } catch (e) { /* the default */ }
       if (typeof Worker === "undefined") return 1;
@@ -31360,6 +31379,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.42', pr: 401, title: 'Best settings: back on 2 cores', date: '2027-01-01', pts: ['A search the browser had cut off once left Best settings on 1 processor core for good. It goes back to the normal number, once; your pick under Options > Processor cores still counts after that.', 'Each core is a little faster too. Same answers.'] },
       { v: '12.41', pr: 400, title: 'Faster with 44,000 alerts', date: '2027-01-01', pts: ['Changing SL or Early entry on a big list no longer freezes the page, and a wick or body SL is read about five times faster.', 'Best settings keeps many more played trades in memory, so a search of the 4H alerts walks far fewer of them twice. Same answers, number by number.', 'A tap on a filter of a long list shows at once, before the page is worked out again.'] },
       { v: '12.40', pr: 399, title: 'Period fib alerts in Signals', date: '2027-01-01', pts: ['Signals has a Period fib tab beside Fib and Trendline: the weekly, monthly and quarterly fib break test, with every setting (Exit at, SL, Move SL, Partial, Trail TP, Hold, Fees, Losing phase and the rest).', 'Each fib gives a touch alert and a close alert, in channels of their own. Zone, Fib and Trendline alerts are not changed.'] },
       { v: '12.39', pr: 397, title: 'Losing phase: the same answer on every device', date: '2027-01-01', pts: ['Losing phase > Best mixes and Own TP / trail with Exit at on Scanner left out alerts whose prices no other page had read, so two devices could show different totals. It reads them itself now.', 'iPad: No result, the last button of the Alerts list, was cut off, and Market days > BTC trend had no room for its bars.', 'The weekly check opens every page at iPad size too.'] },

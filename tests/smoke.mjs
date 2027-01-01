@@ -14099,7 +14099,7 @@ async function dcxWalkRun() {
         for (let i = 1; i <= 60; i++) { sigWithEarly(g, i / 100); sigWithSl(g, { k: 'pct|' + i, mode: 'pct', v: i / 10, short: i + '%' }); } bsIn--;
         out.kept = [Object.keys(sigEeMemo.get(g)).length, Object.keys(sigSlMemo.get(g)).length]; }
       const k1 = Object.keys(months)[1], g1 = Object.assign({ symbol: 'TSTUSD', kind: 'trendline', side: 'long', timeframe: '1d', entry: 1, price: 1, low: 1, high: 1, stop: .5 }, at(months[k1][0] * 1000 + 5 * 864e5));
-      delete dcxMem[k1]; out.miss = dcxWalk(g1, 'tp').miss === k1;
+      delete dcxMem[k1]; dcxIx = Object.assign({}, dcxIx); out.miss = dcxWalk(g1, 'tp').miss === k1;
       out.nBad = out.bad.length; out.bad = out.bad.slice(0, 3); return out;
     });
     check(r.n >= 1400 && r.nBad === 0 && r.sl > 50 && r.none > 50 && r.hole > 20 && r.open + r.done > 50, 'fast walk = full walk: ' + JSON.stringify(r));
@@ -14172,13 +14172,18 @@ async function packedWalkRun() {
     check(r.n > 30000 && r.nBad === 0 && r.sl > 50 && r.open > 10 && r.early > 50 && r.moved > 60, 'packed trades score as the tab: ' + JSON.stringify(r));
     check(r.old, 'a walk kept without its times is left to the tab\'s way');
     check(r.rows > 5000, '1h / 4h candles compared: ' + r.rows);
+    // v12.42: 1 core left by a search that was cut off goes back to the default once; a 1 picked after that stays.
+    const cores = async set => { await page.evaluate(s => { s.forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); }, set); await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => typeof bsLanes === 'function'); return page.evaluate(() => localStorage.getItem('vj.bsLanes')); };
+    const first = await cores([['vj.bsLanes', '1'], ['vj.bsLanes42', null]]), later = await cores([['vj.bsLanes', '1']]), three = await cores([['vj.bsLanes', '3'], ['vj.bsLanes42', null]]);
+    check(first === null && later === '1' && three === '3', 'cores: 1 from before is reset once: ' + JSON.stringify([first, later, three]));
+    await page.evaluate(() => localStorage.removeItem('vj.bsLanes'));
     const box = await page.evaluate(() => {
       const row = document.createElement('div'); row.className = 'sig-row'; row.style.cssText = 'position:fixed;left:20px;top:20px;z-index:99999;background:#fff;display:block!important';
       const b = document.createElement('button'); b.id = 'tapT'; b.textContent = 'tap'; window.TAPS = []; b.onclick = e => TAPS.push([e.isTrusted, window.SHOWN]); row.appendChild(b); document.getElementById('view-signals').appendChild(row);
       new MutationObserver(() => { if (b.classList.contains('sig-tapped')) window.SHOWN = true; }).observe(b, { attributes: true });
       switchTab('signals'); return true;
     });
-    const tap = async (n, ms) => { await page.evaluate(([n, ms]) => { TAPS.length = 0; window.SHOWN = false; sigView = Object.assign({}, sigView, { pairs: new Array(n).fill(0) }); sigDrawMs = ms; }, [n, ms]); const at = await page.evaluate(() => { const b = document.getElementById('tapT').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await page.mouse.click(at[0], at[1]); await page.waitForTimeout(250); return page.evaluate(() => [TAPS, document.getElementById('tapT').className]); };
+    const tap = async (n, ms) => { await page.evaluate(([n, ms]) => { TAPS.length = 0; window.SHOWN = false; window.addEventListener('click', e => { if (!e.isTrusted) return; sigView = Object.assign({}, sigView, { pairs: new Array(n).fill(0) }); sigDrawMs = ms; }, { capture: true, once: true }); }, [n, ms]); /* set at the click itself: a redraw before it, as alerts come in, puts the real list back */ const at = await page.evaluate(() => { const b = document.getElementById('tapT').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await page.mouse.click(at[0], at[1]); await page.waitForTimeout(250); return page.evaluate(() => [TAPS, document.getElementById('tapT').className]); };
     const big = await tap(5000, 300), small = await tap(50, 300);
     check(box && JSON.stringify(big) === '[[[false,true]],""]', 'long list: the tap shows, then its click runs once: ' + JSON.stringify(big));
     check(JSON.stringify(small) === '[[[true,false]],""]', 'short list: the click runs as before: ' + JSON.stringify(small));
