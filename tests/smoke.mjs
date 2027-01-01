@@ -14108,6 +14108,83 @@ async function dcxWalkRun() {
   });
 }
 
+// v12.41 (lakky, 2027-01-01: "44,000 alerts is a big number"): the trades a search keeps as plain numbers (bsPk) score as the tab does
+// (tgtScore), for random walks and rules; 1h / 4h CoinDCX candles built once a month file = built from the 15m ones; a tap on a filter of
+// a long list shows at once, its click runs after, once.
+async function packedWalkRun() {
+  await bestSettingsPart('Best settings: packed trades = the tab, candles built once, a tap shows at once', async ({ page, check }) => {
+    const r = await page.evaluate(async () => {
+      let x = 7; const rnd = () => (x = (x * 48271) % 2147483647) / 2147483647;
+      const now = Date.now(), res = TGT_RES * 60, first = Math.floor((now / 1000 - 75 * 86400) / res) * res, all = [], months = {};
+      let p = 100;
+      for (let t = first; t < now / 1000 - res; t += res) {
+        const o = p; p = Math.max(5, p * (1 + (rnd() - .5) * .012));
+        const h = Math.max(o, p) * (1 + rnd() * .004), l = Math.min(o, p) * (1 - rnd() * .004);
+        if (t > first + 30 * 86400 && t < first + 33 * 86400) continue;   // three days with no candles
+        if (rnd() < .01) continue;                                        // and single ones left out
+        all.push({ time: t, open: o, high: h, low: l, close: p });
+        const k = 'TST.15m.' + new Date(t * 1000).toISOString().slice(0, 7) + '.json'; (months[k] = months[k] || []).push(t, o, h, l, p);
+      }
+      dcxMeta = { coins: { TST: { first, last: all[all.length - 1].time } } }; dcxIx = {};
+      Object.keys(months).forEach(k => { dcxIx[k] = 'sha' + k; const d = Float64Array.from(months[k]); dcxMem[k] = { sha: dcxIx[k], p: Promise.resolve(d), d }; });
+      const pick = l => l[Math.floor(rnd() * l.length)];
+      const at = ms => { const d = new Date(ms + 19800000).toISOString(); return { date: d.slice(0, 10), time: d.slice(11, 16) }; };
+      const between = (a, b) => all.filter(k => k.time >= a && k.time <= b);
+      const N = 400, P = bsPkNew(N), gs = [], ws = [], out = { n: 0, open: 0, none: 0, sl: 0, early: 0, moved: 0, bad: [] };
+      for (let i = 0; i < N; i++) {
+        const c = all[Math.floor(rnd() * (all.length - 5))], up = rnd() < .5, s = up ? 1 : -1, entry = c.close * (1 - s * rnd() * .01);
+        let g = Object.assign({ id: 'k' + i, symbol: 'TSTUSD', kind: 'trendline', side: up ? 'long' : 'short', timeframe: ['4h', '1d'][i % 2], entry, price: c.close, low: entry, high: entry, stop: entry * (1 - s * (.3 + rnd() * 5) / 100) }, at(c.time * 1000));
+        if (rnd() < .3) g = sigWithEarly(g, EARLY_PCTS[1 + Math.floor(rnd() * (EARLY_PCTS.length - 1))]);
+        const hold = rnd() < .7 ? 'tp' : '20', w = tgtWalk(g, between((tgtAlertMs(g) - TGT_RES * 60000) / 1000, Math.ceil(tgtEnd(g, hold, now) / 1000)), TGT_RES, hold);
+        gs.push(g); ws.push(w);
+        if (!bsPkCan(w)) { if (!w.none) out.bad.push(['can', i, JSON.stringify(w).slice(0, 200)]); ws[i] = null; continue; }
+        bsPkPut(P, i, g, w); if (w.none) out.none++; if (w.sl) out.sl++; if (g.eePct) out.early++;
+      }
+      for (let q = 0; q < 120; q++) {
+        const tg = pick([{ v: 1, unit: 'R' }, { v: 2, unit: 'R' }, { v: 3, unit: 'R' }, { v: 2, unit: '%' }]), nf = rnd() < .3;
+        const c = Object.assign(bsSnap(), { sigTgt: pick(['1R', '1.5R', '2R', '3R', '1%', '3%']), sigStop: { mode: pick(['off', 'be', 'shift']), beAt: pick([.5, 1, 1.5]), shAt: pick([1, 1.5, 2]), shTo: pick([-.5, .25, .5, .75]), beAtP: pick([.5, 1]), shAtP: 1, shToP: pick([-.25, .5]) },
+          sigPart: { q: pick([0, 0, 25, 50]), at: pick([.5, 1, 2]), atP: pick([.5, 1]), beQ: pick([0, 0, 50]) }, sigTrail: { on: rnd() < .5, step: pick([.25, .5, 1]), gap: pick([0, .25, .5, 1]), stepP: .5, gapP: pick([0, .25]) } });
+        const [t, mv, tr, px] = bsWith(c, () => inSigScope(() => [sigTgt() || tg, sigStopMove(), sigTrail(), sigPart()]));
+        if (mv || tr || px) out.moved++;
+        for (let i = 0; i < N; i++) {
+          if (!ws[i]) continue;
+          if (ws[i].none) { if (P.k[i] !== 1) out.bad.push(['none', i]); continue; }
+          const o = tgtScore(gs[i], ws[i], t, nf, mv, tr, px), v = bsPkScore(P, i, t, nf, mv, tr, px), m = bsPkAt;
+          out.n++;
+          if (!o) { out.open++; if (v === v) out.bad.push(['open', i, v]); }
+          else if (!Object.is(o.r, v) || !(o.at == null ? m !== m : o.at === m)) out.bad.push([i, o.r, v, o.at, m, o.label]);
+        }
+      }
+      const old = ws.find(w => w && !w.none), cut = Object.assign({}, old); delete cut.tts; out.old = bsPkCan(old) && !bsPkCan(cut);
+      // The candles: what the 15m rows give, over month ends and the missing days.
+      const ready = syncReady, tree = dcxTree; window.syncReady = () => true; syncReady = () => true; dcxTree = async () => dcxIx;
+      out.rows = 0;
+      try {
+        for (let i = 0; i < 60; i++) {
+          const res = pick(['15m', '1h', '4h']), m = { '15m': 15, '1h': 60, '4h': 240 }[res], a = Math.floor(first + rnd() * 50 * 86400), b = Math.floor(a + rnd() * 30 * 86400), got = await dcxRows('TSTUSD', res, a, b), by = {}, want = [];
+          all.forEach(k => { const t = Math.floor(k.time / (m * 60)) * m * 60, y = by[t]; if (!y) want.push(by[t] = { time: t, open: k.open, high: k.high, low: k.low, close: k.close }); else { y.high = Math.max(y.high, k.high); y.low = Math.min(y.low, k.low); y.close = k.close; } });
+          const w = want.filter(k => k.time >= Math.floor(a / (m * 60)) * m * 60 && k.time <= b && k.time + m * 60 <= all[all.length - 1].time + 900);
+          out.rows += got.length; if (JSON.stringify(got) !== JSON.stringify(w)) out.bad.push(['rows', res, got.length, w.length]);
+        }
+      } finally { syncReady = ready; dcxTree = tree; }
+      out.nBad = out.bad.length; out.bad = out.bad.slice(0, 4); return out;
+    });
+    check(r.n > 30000 && r.nBad === 0 && r.sl > 50 && r.open > 10 && r.early > 50 && r.moved > 60, 'packed trades score as the tab: ' + JSON.stringify(r));
+    check(r.old, 'a walk kept without its times is left to the tab\'s way');
+    check(r.rows > 5000, '1h / 4h candles compared: ' + r.rows);
+    const box = await page.evaluate(() => {
+      const row = document.createElement('div'); row.className = 'sig-row'; row.style.cssText = 'position:fixed;left:20px;top:20px;z-index:99999;background:#fff;display:block!important';
+      const b = document.createElement('button'); b.id = 'tapT'; b.textContent = 'tap'; window.TAPS = []; b.onclick = e => TAPS.push([e.isTrusted, window.SHOWN]); row.appendChild(b); document.getElementById('view-signals').appendChild(row);
+      new MutationObserver(() => { if (b.classList.contains('sig-tapped')) window.SHOWN = true; }).observe(b, { attributes: true });
+      switchTab('signals'); return true;
+    });
+    const tap = async (n, ms) => { await page.evaluate(([n, ms]) => { TAPS.length = 0; window.SHOWN = false; sigView = Object.assign({}, sigView, { pairs: new Array(n).fill(0) }); sigDrawMs = ms; }, [n, ms]); const at = await page.evaluate(() => { const b = document.getElementById('tapT').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await page.mouse.click(at[0], at[1]); await page.waitForTimeout(250); return page.evaluate(() => [TAPS, document.getElementById('tapT').className]); };
+    const big = await tap(5000, 300), small = await tap(50, 300);
+    check(box && JSON.stringify(big) === '[[[false,true]],""]', 'long list: the tap shows, then its click runs once: ' + JSON.stringify(big));
+    check(JSON.stringify(small) === '[[[true,false]],""]', 'short list: the click runs as before: ' + JSON.stringify(small));
+  });
+}
+
 // v.379 (lakky, 2026-12-23: "is it possible to search atleast 2 or 3 at a time"): Compare every way with 3 searches at a time = one at a
 // time, row by row; a helper that fails gives its search back; Stop ends all of them; nothing is saved by a helper.
 // Compare every way (v.428): Fair test and Walk-forward out of 10 on a fixed scale, and one rule for "best" wherever it is named:
@@ -18721,7 +18798,7 @@ async function exitReasonRun(seed) {
 const CHECKS = [
   bestSettingsPossible1Run, bestSettingsPossible2Run, bestSettingsPossible3Run, bestSettingsViewsRun, bestSettingsRun,
   proLapRun, iphoneRun, phoneFitRun, phoneDragRun, parityRun, keysLockRun, importNowRun, openTabsRun, autoTradeRun, sigStoreRun,
-  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, searchLanesRun, searchSplitRun, searchKeepsRun, searchTellRun, wayRuleRun, perfectRun, aimRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, cmpDemoRun, mixRun,
+  bestSettingsOptionsRun, bestSettingsHonestRun, timeLeftRun, dcxWalkRun, packedWalkRun, searchLanesRun, searchSplitRun, searchKeepsRun, searchTellRun, wayRuleRun, perfectRun, aimRun, checksRun, cmpMatchRun, cmpTypesRun, cmpBigRun, cmpDemoRun, mixRun,
   currencyRun, backtestRun, coindcxRun, fixesRun, cdxSizeRun, reviewRun, withdrawRun, tradingDayRun, goalPlannerRun,
   feePresetRun, goalPctRun, deltaShareRun, alertRefreshRun, zoneRebuildRun, autoKeepRun, deltaImportRun, fibTlRun,
   sigBacktestRun, monthRunTest, reportChartsRun, tradeFreqRun, bestDaysRun, breakdownsRun, homeVsMeRun, viewTapsRun, worstSpanRun, allDatesRun, emptyMonthRun, sigRedesignRun,
