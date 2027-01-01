@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.42">
+  <meta name="app-version" content="12.43">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -21768,7 +21768,7 @@
       let m = null; try { m = JSON.parse(localStorage.getItem(BS_RUN_KEY)); } catch (e) { /* none */ }
       if (!m || Date.now() - m.t < 6000) return;   // so new: another tab is running it
       bsBeat(false); BS.died = Math.max(1, Math.min(BS_LANES, m.n) - 1 || 1);
-      try { localStorage.setItem(BS_LANES_KEY, String(BS.died)); } catch (e) { /* the default */ }
+      try { localStorage.setItem(BS_CUT_KEY, JSON.stringify({ n: BS.died, t: Date.now() })); } catch (e) { /* the default */ }
     }
     // A running search holds a lock, or Chrome's Energy Saver freezes the tab after 5 minutes behind another one; and leaving or refreshing the page asks
     // first (v.468).
@@ -22215,22 +22215,26 @@
     // How many searches at a time: your pick on this device, else by its processor (one core stays free) and
     // memory (a full Deep search takes about 2 GB; browsers often say 8 for any more than that, so 3 needs 16 said).
     // A phone, or a browser that does not say its memory (Safari), does one unless you pick more.
-    const BS_LANES = 3, BS_LANES_KEY = "vj.bsLanes";
+    // BS_CUT_KEY: fewer after the browser cut a search off (bsBeatRead), for a day or until you pick; it used to stay for good (v12.43).
+    const BS_LANES = 3, BS_LANES_KEY = "vj.bsLanes", BS_CUT_KEY = "vj.bsCut", BS_CUT_MS = 864e5;
+    function bsCut() { try { const c = JSON.parse(localStorage.getItem(BS_CUT_KEY)); return c && c.n >= 1 && Date.now() - c.t < BS_CUT_MS ? c.n : BS_LANES; } catch (e) { return BS_LANES; } }
     // A search cut off by the browser took one core away for good (bsBeatRead), down to 1, and a search of 44,000 alerts on 1 core takes twice as
     // long. Searches take far less memory since v12.41, so a 1 from before then goes back to the default, once (v12.42).
     try { if (!localStorage.getItem("vj.bsLanes42")) { localStorage.setItem("vj.bsLanes42", "1"); if (localStorage.getItem(BS_LANES_KEY) === "1") localStorage.removeItem(BS_LANES_KEY); } } catch (e) { /* the default */ }
     function bsLanes() {
       let v = 0; try { v = +localStorage.getItem(BS_LANES_KEY); } catch (e) { /* the default */ }
       if (typeof Worker === "undefined") return 1;
-      if (v >= 1 && v <= BS_LANES) return Math.floor(v);
+      const cut = bsCut();
+      if (v >= 1 && v <= BS_LANES) return Math.min(cut, Math.floor(v));
       const cpu = navigator.hardwareConcurrency || 1, mem = navigator.deviceMemory || 0;
-      return mem < 8 || cpu < 4 ? 1 : mem < 16 || cpu < 8 ? 2 : 3;
+      return Math.min(cut, mem < 8 || cpu < 4 ? 1 : mem < 16 || cpu < 8 ? 2 : 3);
     }
     // All helpers and the page share 4 GB (a browser's limit for one page), and the lists a helper keeps grow with the alerts: 23,500 alerts (every
     // timeframe loaded) took over 1 GB in each of three before the search had even begun, and the browser closed the page (v.468). So two then.
-    const BS_LANES_BIG = 12000;
+    // The played alerts are off that heap since v12.41 (bsPk): about 300 MB a helper with 51,000 alerts, so three again up to BS_LANES_BIG (v12.43).
+    const BS_LANES_BIG = 60000;
     function bsLanesFit() { const n = bsLanes(), k = sigKind(); return n > 2 && (state.signals || []).reduce((a, g) => a + ((g.kind || "zone") === k ? 1 : 0), 0) > BS_LANES_BIG ? 2 : n; }
-    function bsLanesSet(n) { try { localStorage.setItem(BS_LANES_KEY, String(n)); } catch (e) { /* this visit's default stays */ } renderBestCard(); }
+    function bsLanesSet(n) { try { localStorage.setItem(BS_LANES_KEY, String(n)); localStorage.removeItem(BS_CUT_KEY); } catch (e) { /* this visit's default stays */ } renderBestCard(); }
     function bsLanesHtml(run, label) {
       if (typeof Worker === "undefined") return "";
       const on = bsLanes();
@@ -22827,7 +22831,7 @@
       return { pc: (p.pc * 100).toFixed(1), left: bsLeftTxt(left),
         more: all ? (a.helpers || []).filter(h => h.job && h !== a.lead).map(h => '<p class="bs-lane"><b>' + esc(h.job.label) + '</b> · ' + (h.prog ? esc(h.prog.step) + (h.prog.round ? ' · round ' + h.prog.round : '') + ' · ' + Math.round(h.prog.pc) + '%' : 'Starting') + '</p>').join('') : BS.lone && BS.lone.split ? BS.lone.sides.filter(h => h !== BS.lone && h.part && h.prog).map(h => '<p class="bs-lane"><b>At the same time</b> · ' + esc(h.prog.step) + (h.prog.round ? ' · round ' + h.prog.round : '') + '</p>').join('') : '',
         head: (all ? '<b>Compare every way ' + (a.helpers && a.helpers.length ? (a.done || 0) + ' of ' + a.total + ' done, ' + a.helpers.filter(h => h.job).length + ' searching now' + (a.now ? '</b> · <b>' + esc(a.now) : '') : ((a.done || 0) + 1) + ' of ' + a.total + ' (' + esc(a.now || '') + ')') + '</b> · ' : '') + (k >= 0 ? 'Step ' + (k + 1) + ' of ' + SR.length + ' · ' : '') + esc(p.step) + (p.round ? ' · round ' + p.round : ''),
-        foot: (p.read && p.read[0] ? cxInt(p.read[0]) + ' alerts, ' + fmtDayYr(p.read[1]) + ' to ' + fmtDayYr(p.read[2]) + ' · ' : '') + p.evals.toLocaleString() + ' mixes scored · ' + p.reads.toLocaleString() + ' price reads · ' + cl(all && a.t0 ? (Date.now() - a.t0) / 1000 : s) + ' so far' + (p.total ? ' · ' + (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() + ' mixes' : '') };
+        foot: (p.read && p.read[0] ? cxInt(p.read[0]) + ' alerts, ' + fmtDayYr(p.read[1]) + ' to ' + fmtDayYr(p.read[2]) + ' · ' : '') + p.evals.toLocaleString() + ' mixes scored · ' + p.reads.toLocaleString() + ' price reads · ' + cl(all && a.t0 ? (Date.now() - a.t0) / 1000 : s) + ' so far' + (!all && BS.lone && BS.lone.sides ? ' · on ' + cxN(BS.lone.sides.length, 'core') : '') + (p.total ? ' · ' + (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() + ' mixes' : '') };
     }
     function renderBestCard() {
       const host = document.getElementById('sigBest');
@@ -31379,6 +31383,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.43', pr: 402, title: 'Best settings: 3 cores on big lists', date: '2027-01-01', pts: ['A search of up to 60,000 alerts can use 3 processor cores. Until now a list over 12,000 was held to 2.', 'While a search runs, it says on how many cores, and Set up shows the cores setting too.', 'After a search the browser cut off it uses fewer cores for a day, not for good.'] },
       { v: '12.42', pr: 401, title: 'Best settings: back on 2 cores', date: '2027-01-01', pts: ['A search the browser had cut off once left Best settings on 1 processor core for good. It goes back to the normal number, once; your pick under Options > Processor cores still counts after that.', 'Each core is a little faster too. Same answers.'] },
       { v: '12.41', pr: 400, title: 'Faster with 44,000 alerts', date: '2027-01-01', pts: ['Changing SL or Early entry on a big list no longer freezes the page, and a wick or body SL is read about five times faster.', 'Best settings keeps many more played trades in memory, so a search of the 4H alerts walks far fewer of them twice. Same answers, number by number.', 'A tap on a filter of a long list shows at once, before the page is worked out again.'] },
       { v: '12.40', pr: 399, title: 'Period fib alerts in Signals', date: '2027-01-01', pts: ['Signals has a Period fib tab beside Fib and Trendline: the weekly, monthly and quarterly fib break test, with every setting (Exit at, SL, Move SL, Partial, Trail TP, Hold, Fees, Losing phase and the rest).', 'Each fib gives a touch alert and a close alert, in channels of their own. Zone, Fib and Trendline alerts are not changed.'] },
@@ -35783,7 +35788,7 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
         mc: () => plBsMc(false, run, prog, go, btn),
         mcvs: () => plBsMc(true, run, prog, go, btn),
         past: () => plBsPast(run ? ' ' : ''),
-        opts: () => { return { q: 'How should it search?', a: ['', run ? 'A search is running' : 'Tap a line to change it', run ? ', so these are locked until it ends.' : '. What is set here counts for the next search.'], main: bsCtlHtml('opts').replace('class="bs-ctl"', 'class="bs-ctl bs-lns"'), more: run ? '' : bsLanesHtml(run, 'Processor cores for a search') }; },
+        opts: () => { return { q: 'How should it search?', a: ['', run ? 'A search is running' : 'Tap a line to change it', run ? ', so these are locked until it ends.' : '. What is set here counts for the next search.'], main: bsCtlHtml('opts').replace('class="bs-ctl"', 'class="bs-ctl bs-lns"'), more: bsLanesHtml(run, run ? 'Processor cores for a search (Stop to change)' : 'Processor cores for a search') }; },
         may: () => ({ q: 'What may the search change?', act: go, ...plBsMay(run), ...(run ? { note: [], ctl: prog() } : {}) }),
         how() { const d = document.createElement('div'); d.innerHTML = bsHowHtml(done ? r : null); const P = [...d.querySelectorAll('li')].map(x => x.innerHTML), foot = d.querySelector('p'), h = Math.ceil(P.length / 2), ul = xs => '<ul class="pl-box bs-how">' + xs.map(x => '<li>' + x + '</li>').join('') + '</ul>';
           return { q: 'How does it work?', act: go, ctl: run ? prog() : '', a: ['It finds the settings that did best on the alerts in view over ' + (bsOpt().mc ? 'the Most coins period' : 'all dates') + ', then checks if they hold up. ', 'The best of many tries is partly luck', ': trust the fair test, not the top number.'], main: '<div class="vw-g" style="--n:2">' + ul(P.slice(0, h)) + ul(P.slice(h)) + '</div>' + (foot ? '<p class="cx-how">' + foot.innerHTML + '</p>' : '') }; }
