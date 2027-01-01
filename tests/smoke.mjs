@@ -17108,6 +17108,62 @@ async function hideZoneRun(seed) {
   console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Hide Zone from every tab, and the Auto trade tag on the live slot');
 }
 
+// lakky (1 Jan 2027): "i want to test all these settings on it". The Period fib file becomes kind "pfib" alerts of their own tab: entered at
+// market when sent (keys "|br"), IST time, its own channels, the Scanner result; a read again keeps ids and drops what the file lost; the
+// other tabs never see them; Exit at 2R walks them on 15m candles like any alert.
+async function periodFibRun(seed) {
+  const errs = [];
+  const check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' });
+  let file = null, reads = 0;
+  await ctx.route(url => !url.href.startsWith(base), r => {
+    if (/period_fib_alerts\.json$/.test(r.request().url())) { reads++; return file ? r.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'content-type': 'application/json' }, body: JSON.stringify(file) }) : r.fulfill({ status: 404, headers: { 'Access-Control-Allow-Origin': '*' }, body: '' }); }
+    return r.abort();
+  });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('page error: ' + e.message));
+  // 2026-12-01 00:00 UTC = 05:30 IST; a 1D close alert, a 1W touch still open, and one on a symbol the scanner does not watch.
+  const t0 = Date.parse('2026-12-01T00:00:00Z') / 1000;
+  const A = (id, o) => Object.assign({ id, sym: 'BTCUSD', tf: '1d', p: '2026-11', mode: 'close', side: 'long', ts: t0, entry: 100, sl: 96, out: '+2R', r: 1.9, end: t0 + 86400, s: 80, e: 120, line: 98 }, o);
+  file = { version: 1, alerts: [A('pfib|BTCUSD|1d|2026-11|close|br', {}), A('pfib|ETHUSD|1w|2026Q4|touch|br', { sym: 'ETHUSD', tf: '1w', p: '2026Q4', mode: 'touch', side: 'short', entry: 50, sl: 52, out: 'open', r: null, end: null, ts: t0 + 3600 }), A('pfib|BTCUSD|4h|2026-11-30|touch|br', { tf: '9h' })] };
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof state === 'object' && !!state && signalsLoaded);
+    const v = await page.evaluate(async () => {
+      const others = state.signals.length;
+      const n = await pfibRead(true);
+      const P = state.signals.filter(g => g.kind === 'pfib'), b = P.find(g => g.symbol === 'BTCUSD'), e = P.find(g => g.symbol === 'ETHUSD');
+      switchTab('signals'); state.ui.sigKind = 'fib'; renderAll();
+      const bar = [...document.querySelectorAll('#sigKindBar button')].map(x => x.dataset.kind).join(',');
+      setSigKind('pfib'); renderAll();
+      const pairs = matchSignals('pfib').length, fibs = matchSignals('fib').filter(pr => pr.signal.kind === 'pfib').length, ids = P.map(g => g.id).join();
+      return { others, n, count: P.length, bar, pairs, fibs, ids, b: b && [b.date, b.time, b.side, b.entry, b.stop, b.channel, b.timeframe, b.outcome, b.resultR, sigIsBreak(b), b.market], e: e && [e.time, e.side, e.outcome, e.resultR, e.channel], kind: sigKind(), head: document.getElementById('view-signals').innerText.slice(0, 400) };
+    });
+    check(v.n === 1 && v.count === 2, 'two alerts taken (a bad timeframe left out): ' + JSON.stringify(v));
+    check(v.b && v.b.join('|') === '2026-12-01|05:30|long|100|96|CRYPTO 1D CLOSE|1D|+2R|1.9|true|CRYPTO', 'close alert as Signals reads it: ' + JSON.stringify(v.b));
+    check(v.e && v.e.join('|') === '06:30|short|open||CRYPTO 1W TOUCH', 'open touch alert: ' + JSON.stringify(v.e));
+    check(/pfib/.test(v.bar) && v.kind === 'pfib' && v.pairs === 2 && v.fibs === 0, 'its own tab, not on Fib: ' + JSON.stringify(v));
+    // Read again: same alerts keep their ids; a result that came in is taken; an alert the file lost goes.
+    file.alerts[0].out = 'SL'; file.alerts[0].r = -1.05; file.alerts.splice(1, 1);
+    const w = await page.evaluate(async was => {
+      const n = await pfibRead(true), P = state.signals.filter(g => g.kind === 'pfib');
+      return { n, count: P.length, kept: P.length === 1 && was.split(',').indexOf(P[0].id) !== -1, out: P[0] && P[0].outcome, r: P[0] && P[0].resultR };
+    }, v.ids);
+    check(w.n === 1 && w.count === 1 && w.kept && w.out === 'SL' && w.r === -1.05, 'read again: ' + JSON.stringify(w));
+    // No file yet (404): nothing changes, no error.
+    file = null;
+    const z = await page.evaluate(async () => ({ n: await pfibRead(true), count: state.signals.filter(g => g.kind === 'pfib').length }));
+    check(z.n === 0 && z.count === 1 && reads >= 3, 'a missing file changes nothing: ' + JSON.stringify(z) + ' reads ' + reads);
+  } catch (e) {
+    errs.push('threw: ' + e.message);
+  } finally {
+    await ctx.close();
+  }
+  errs.forEach(e => { console.log('     ' + e); failures.push('period fib: ' + e); });
+  console.log((errs.length ? 'FAIL ' : 'ok   ') + 'Period fib alerts: their own Signals tab, market entry, IST time, read again keeps ids, a missing file changes nothing');
+}
+
 // lakky (21 Nov): "make the wallet balance main". The wallet is the balance; Delta's own deposits and
 // withdrawals (the import brings them) and ones logged by hand date its changes, so Return, past
 // balances and the books line stay right without logging anything.
@@ -18676,7 +18732,7 @@ const CHECKS = [
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, slotMarketRun, deleteAlertsRun, fibLevelsRun, bestAllAlertsRun, nseWalkRun, bestClimbRun, alertLoadRun, fallRun, multiPickRun,
   weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
-  hideZoneRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, screenCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
+  hideZoneRun, periodFibRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, screenCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
 ];
 const DEMO_AT = new Set(['sigRedesignRun', 'demoBotRun', 'demoRealRun', 'demoUpRun', 'demoWithdrawRun', 'demoDeepRun', 'coinVenueRun', 'worstSpanRun']);

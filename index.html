@@ -6357,6 +6357,8 @@
       bar.innerHTML = '';
       SIG_KINDS.forEach(x => {
         if (kindHidden(x.k)) return;
+        // Period fib (a test strategy) shows once its alerts are on the device (the crypto market's), or while it is the tab on show.
+        if (x.k === 'pfib' && !n.pfib && kind !== 'pfib') return;
         const b = document.createElement('button'); b.type = 'button';
         b.className = x.k === kind ? 'on' : '';
         b.dataset.kind = x.k;
@@ -27839,11 +27841,12 @@
       if (!force && Date.now() - sigAutoFailAt < SIG_RETRY_MS) return Promise.resolve();
       sigAutoBusy = true;
       sigStatusPaint();
-      sigAutoP = readScanner().then(() => pfibRead(force || bare)).then(n => {
-        if (n) sigShowNew(n);
+      sigAutoP = readScanner().then(() => {
         sigAutoBusy = false; sigAutoP = null;
         sigStatusPaint();
         oldKick();
+        // The Period fib file after the others, on its own (the status line and the next read do not wait for it); not while the scanner is down.
+        if (!sigAutoFailAt) pfibRead(force || bare).then(n => { if (n) sigShowNew(n); });
       });
       return sigAutoP;
     }
