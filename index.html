@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.39">
+  <meta name="app-version" content="12.40">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -6296,7 +6296,7 @@
     }
     function chanLabel(k) { return k.replace(/ (\d+)([MH])$/, (m, n, u) => " " + n + u.toLowerCase()).replace(/ 1MO$/, " 1M"); }
     const FIBTL_CHANNELS = ["CRYPTO 4H", "CRYPTO 1D", "CRYPTO 1W", "CRYPTO 1MO", "NSE 4H", "NSE 1D", "NSE 1W", "NSE 1MO"];
-    const SIG_KINDS = [{ k: "zone", label: "Zone alerts" }, { k: "fib", label: "Fib alerts" }, { k: "trendline", label: "Trendline alerts" }, { k: "auto", label: "Auto trade" }];
+    const SIG_KINDS = [{ k: "zone", label: "Zone alerts" }, { k: "fib", label: "Fib alerts" }, { k: "trendline", label: "Trendline alerts" }, { k: "pfib", label: "Period fib alerts" }, { k: "auto", label: "Auto trade" }];
     // A hidden alert type (kindHidden: Zone, from Settings) is never the tab on show: Fib takes its place.
     function sigKind() { const k = SIG_KINDS.some(x => x.k === state.ui.sigKind) ? state.ui.sigKind : "zone"; return kindHidden(k) ? "fib" : k; }
     /* ---- Hidden alert types (lakky, 2026-12-16: "just like we hide broker name i want you to add an option in settings
@@ -6338,6 +6338,7 @@
       state.ui.sigKind = k; state.ui.sigChan = ""; state.ui.sigDay = ""; sigVisible = SIG_PAGE;
       save(); renderSignalsTable();
       if (k === "auto") { botRunKick(true); botOrdersKick(true); botSetKick(true); botHistKick(true); }
+      else if (k === "pfib") pfibRead(false).then(n => { if (n) sigShowNew(n); });
       else if (SLOT_KINDS.indexOf(k) !== -1) botSetKick(false); // the Auto trade tag on the saved slots
     }
     // Alerts of each type in a market, over every alert on the device: kept until the alerts change (v.347).
@@ -6356,6 +6357,8 @@
       bar.innerHTML = '';
       SIG_KINDS.forEach(x => {
         if (kindHidden(x.k)) return;
+        // Period fib (a test strategy) shows once its alerts are on the device (the crypto market's), or while it is the tab on show.
+        if (x.k === 'pfib' && !n.pfib && kind !== 'pfib') return;
         const b = document.createElement('button'); b.type = 'button';
         b.className = x.k === kind ? 'on' : '';
         b.dataset.kind = x.k;
@@ -24811,7 +24814,7 @@
     // also add that specifc feature in filter"): a filter row and a section. The tab's alerts in time order, each closing
     // at its exit, are the trades; an alert with no result yet stays in and counts for nothing.
     const SIG_LP_C = { custom: [], fillDays: 0 };
-    function sigLpHere(kind) { return kind === "fib" || kind === "trendline"; }
+    function sigLpHere(kind) { return kind === "fib" || kind === "trendline" || kind === "pfib"; }
     // A tiny stop left out of the stats (Tiny stops left out) counts for nothing here too (v.336), so the card's Normal
     // is the tab's own Total R with every filter in.
     function sigLpItems(pairs) {
@@ -27144,7 +27147,9 @@
       ftr20Meta: "fibtl_rebuild_2020_meta.json",
       // The fib L1 alerts alone, all dates, for the backtest (research/fibtl_rebuild_l1.py): read only once L1 is picked (l1Kick).
       ftrL1Rec: "fibtl_rebuild_l1_records.jsonl",
-      ftrL1Res: "fibtl_rebuild_l1_results.json"
+      ftrL1Res: "fibtl_rebuild_l1_results.json",
+      // Period fib alerts (the scanner's period_fib_forward.py): a test strategy with its own Signals tab (pfibRead).
+      pfib: "period_fib_alerts.json"
     };
     // One of these files. A refused, cut or timed-out read is tried twice more (v.360: a file GitHub refused once counted as
     // an empty one, so its alerts or results stayed away until the next app update). null: there is no such file (404).
@@ -27256,6 +27261,70 @@
         });
       });
       return { records: out, skipped: bad };
+    }
+    /* ---- Period fib alerts (lakky, 2027-01-01: "i want to test all these settings on it") ----
+       A test strategy kept apart from the Zone / Fib / Trendline alerts: one v12.16 trend-change fib per week (4H chart), month
+       (1D) or quarter (1W), traded on the break of its 0.66 line (the scanner's period_fib_forward.py, every 4 hours). Its
+       alerts are their own type (kind "pfib", the Period fib tab): no other tab, Analysis or trade setup reads them, and
+       they never reach journal.json. Each fib gives a touch alert (sent on the 15m candle the line was first traded in) and
+       a close alert (sent when the first candle closes past it), both entered at market when sent like a TL BROKEN alert
+       (their keys end "|br"); the channel says which. The stop is 2 boxes (0.22 of the fib), the research's best; Signals'
+       SL row changes it. The Scanner exit is the research's: 2R, closed at the period's end, after a 0.10% cost.
+       The whole file is the list: it is read every 10 minutes with the other alerts, and what it no longer holds goes. */
+    const PFIB_TF = { "4h": "4H", "1d": "1D", "1w": "1W" };
+    function pfibSigs(data) {
+      const n = v => (typeof v === "number" && isFinite(v)) ? v : null, out = [];
+      (data && Array.isArray(data.alerts) ? data.alerts : []).forEach(a => {
+        if (!a || typeof a !== "object" || !a.id || !PFIB_TF[a.tf]) return;
+        const ts = n(a.ts), entry = n(a.entry), sl = n(a.sl), tf = PFIB_TF[a.tf];
+        if (ts == null || entry == null || sl == null || !(entry > 0) || !(sl > 0)) return;
+        const ip = istParts(new Date(ts * 1000)), mode = a.mode === "close" ? "close" : "touch", open = !a.out || a.out === "open";
+        out.push({
+          key: String(a.id), kind: "pfib", scoredDaily: true,
+          date: `${ip.year}-${ip.month}-${ip.day}`, time: `${ip.hour}:${ip.minute}`,
+          symbol: String(a.sym || "").toUpperCase(), side: a.side === "short" ? "short" : "long", score: "",
+          market: "CRYPTO", timeframe: tf, channel: "CRYPTO " + tf + " " + mode.toUpperCase(),
+          filled: true, outcome: open ? "open" : String(a.out), resultR: open ? null : n(a.r), hasReportR: true,
+          price: entry, stop: sl, entry, srcRank: open ? 2 : 3, fillTs: ts, endTs: !open && n(a.end) != null ? n(a.end) : undefined,
+          pfib: { p: String(a.p || ""), mode, s: n(a.s), e: n(a.e), line: n(a.line) }
+        });
+      });
+      return out;
+    }
+    // Puts the file's alerts on the device in place of the ones it had (an alert kept as it was keeps its id and walks).
+    function pfibTake(list) {
+      const want = new Map();
+      list.forEach(g => { if (!sigGone(g) && !sigDeleted(g)) want.set(g.key, g); });
+      const out = [], seen = new Set(), same = (a, b) => ["date", "time", "entry", "stop", "outcome", "resultR", "endTs", "channel"].every(k => a[k] === b[k]);
+      let changed = false;
+      (state.signals || []).forEach(g => {
+        if (g.kind !== "pfib") { out.push(g); return; }
+        const r = want.get(g.key);
+        if (!r || seen.has(g.key)) { changed = true; return; }
+        seen.add(g.key);
+        if (same(g, r)) { out.push(g); return; }
+        out.push(stamp(Object.assign({}, r, { id: g.id }))); changed = true;
+      });
+      want.forEach((r, k) => { if (!seen.has(k)) { out.push(stamp(Object.assign({ id: uid() }, r))); changed = true; } });
+      if (changed) { state.signals = out; sortSignals(); }
+      return changed;
+    }
+    let pfibAt = 0, pfibBusy = false;
+    async function pfibRead(force) {
+      if (pfibBusy || !state || scannerLocked() || loadMkt() === "nse") return 0;
+      const none = !(state.signals || []).some(g => g.kind === "pfib");
+      if (!force && !(none && Date.now() - pfibAt > SIG_RETRY_MS) && Date.now() - pfibAt < SIG_AUTO_MS) return 0;
+      pfibBusy = true;
+      try {
+        await signalsReady.catch(() => {});
+        const gen = mktGen, data = await scannerFile("pfib", res => res.json());
+        pfibAt = Date.now();
+        if (data === null || gen !== mktGen || loadMkt() === "nse") return 0;
+        if (!pfibTake(pfibSigs(data))) return 0;
+        save();
+        return 1;
+      } catch (e) { pfibAt = Date.now() - SIG_AUTO_MS + SIG_RETRY_MS; return 0; }
+      finally { pfibBusy = false; }
     }
     function scannerJsonLines(text) {
       const out = []; let skipped = 0;
@@ -27485,7 +27554,8 @@
       const kind = sigKind(), auto = kind === "auto", ch = /^(CRYPTO|NSE) (\w+)$/.exec(auto ? "CRYPTO 1D" : BS.wantOld && !bsStays() ? "" : state.ui.sigChan || "");
       const mk = ch ? ch[1].replace("CRYPTO", "crypto").replace("NSE", "nse") : sigMarketMode(), ty = impTypes(), tf = impTfs(), lm = loadMkt();
       const only = (list, want) => pick && want.length ? list.filter(x => want.indexOf(x) !== -1) : list;
-      return { types: only(auto ? ["fib", "trendline"] : [kind], ty), mks: only(mk ? [mk] : ["crypto", "nse"], lm === "all" ? [] : [lm]),
+      // Period fib alerts have no history files: their one file is read by pfibRead.
+      return { types: only(auto ? ["fib", "trendline"] : kind === "pfib" ? [] : [kind], ty), mks: only(mk ? [mk] : ["crypto", "nse"], lm === "all" ? [] : [lm]),
         tfs: only(ch ? [normTf(ch[2])].filter(t => IMP_TFS.indexOf(t) !== -1) : IMP_TFS, tf) };
     }
     // Most coins counts every coin from its first alert, so with it on every older file is read.
@@ -27775,6 +27845,8 @@
         sigAutoBusy = false; sigAutoP = null;
         sigStatusPaint();
         oldKick();
+        // The Period fib file after the others, on its own (the status line and the next read do not wait for it); not while the scanner is down.
+        if (!sigAutoFailAt) pfibRead(force || bare).then(n => { if (n) sigShowNew(n); });
       });
       return sigAutoP;
     }
@@ -31123,6 +31195,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.40', pr: 399, title: 'Period fib alerts in Signals', date: '2027-01-01', pts: ['Signals has a Period fib tab beside Fib and Trendline: the weekly, monthly and quarterly fib break test, with every setting (Exit at, SL, Move SL, Partial, Trail TP, Hold, Fees, Losing phase and the rest).', 'Each fib gives a touch alert and a close alert, in channels of their own. Zone, Fib and Trendline alerts are not changed.'] },
       { v: '12.39', pr: 397, title: 'Losing phase: the same answer on every device', date: '2027-01-01', pts: ['Losing phase > Best mixes and Own TP / trail with Exit at on Scanner left out alerts whose prices no other page had read, so two devices could show different totals. It reads them itself now.', 'iPad: No result, the last button of the Alerts list, was cut off, and Market days > BTC trend had no room for its bars.', 'The weekly check opens every page at iPad size too.'] },
       { v: '12.38', pr: 396, title: 'The old design is gone from the code', date: '2027-01-01', pts: ['The code of the design from before December, still sent with every page, is taken out: the page is 9% smaller. Every page was compared before and after.', 'Turning an iPad, or making a window narrower, draws the page again for the new width.', 'Analysis on a broker account: a tap on a pair changes the page at once, and Report rows on a trade opens that trade in the list.'] },
       { v: '12.37', pr: 395, title: 'Small laptop screens, and the right Fill rate', date: '2027-01-01', pts: ['On a screen 1280 to 1535 wide the bars in Breakdowns, Trade frequency and Market days had no room and vanished. The facts beside them now stand under the table there.', 'Analysis > Report: the marks beside a small curve repeated (-$1, -$1, $0). They show cents now. Profit factor says no win or loss yet in place of 0.00.', 'The weekly check now also opens every page at that size and looks for bars with no room.', 'Signals > Backtest report: Fill rate and the breakdown tables counted the scanner\'s fills even with an Exit at or Early entry picked (81 filled for 90 trades). They now count the fills of the rules picked.', 'Back in view: the price move in %, the day you picked in Hour by hour, why prices are missing when offline, and the candle a plan closed in (Demo vs you).'] },
