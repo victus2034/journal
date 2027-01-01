@@ -9,7 +9,7 @@
 //   file          journal.json from the sync repo
 //   answer        for a test with no GitHub: (url) => { status, contentType, body } or null to let it through
 //   now           for a test: the page's clock starts here (ms)
-//   viewport, phone, dark   the screen: its size, a phone (touch) instead of a laptop, dark mode (else light)
+//   viewport, phone, tablet, dark   the screen: its size, a phone or tablet (touch) instead of a laptop, dark mode (else light)
 //   CHROMIUM_PATH the browser, when Playwright's own is not installed
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
-export async function openLive({ file, token, repo, branch = 'main', answer = null, now = 0, viewport = { width: 1440, height: 900 }, phone = false, dark = false, env = process.env }) {
+export async function openLive({ file, token, repo, branch = 'main', answer = null, now = 0, viewport = { width: 1440, height: 900 }, phone = false, tablet = false, dark = false, env = process.env }) {
   const journal = JSON.parse(fs.readFileSync(file, 'utf8'));
   // The page sets its own look; only the money's currency matters here (the wallet is in rupees).
   journal.ui = { allCur: 'INR' };
@@ -29,7 +29,7 @@ export async function openLive({ file, token, repo, branch = 'main', answer = nu
   const close = () => browser.close();
   try {
     // The journal counts days in lakky's time.
-    const ctx = await browser.newContext({ timezoneId: 'Asia/Kolkata', viewport, isMobile: phone, hasTouch: phone });
+    const ctx = await browser.newContext({ timezoneId: 'Asia/Kolkata', viewport, isMobile: phone || tablet, hasTouch: phone || tablet });
     await ctx.route('**/*', r => {
       const u = r.request().url();
       if (u.startsWith(base)) return u === base ? r.fulfill({ contentType: 'text/html; charset=utf-8', path: path.join(ROOT, 'index.html') }) : r.fulfill({ status: 404, body: '' });

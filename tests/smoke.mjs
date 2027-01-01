@@ -3376,7 +3376,7 @@ async function viewTapsRun(seed) {
 // Alert vs my trade read 0 when the filters kept none of the traded alerts. Every figure by hand.
 async function homeVsMeRun(seed) {
   const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
-  const is = (got, want, m) => check(JSON.stringify(got) === JSON.stringify(want), m + ':\n       got  ' + JSON.stringify(got) + '\n       want ' + JSON.stringify(want));
+  const is = (got, hand, m, want = of26(hand)) => check(JSON.stringify(got) === JSON.stringify(want), m + ':\n       got  ' + JSON.stringify(got) + '\n       want ' + JSON.stringify(want));
   const now = new Date().toISOString(), ts = t => Date.parse(t + '+05:30') / 1000;
   const order = o => Object.assign({ broken: true, status: 'closed', exchange_id: 'x' }, o);
   const orders = [
@@ -4035,6 +4035,16 @@ async function sigRedesignRun(seed) {
 
 // Charts (lakky, 2026-11-08: "anywhere where graph is using or showing make it usable and
 // more informative"). The Dashboard's and the broker report's tips worked out by hand, then the
+// The journal leaves the year out of a day of this year only. The tests' trades are of 2026, so from 1 Jan 2027 on the texts
+// written by hand ("20 Nov", "in November") are expected with it. Works on a text, a RegExp, a list or an object.
+function of26(x) {
+  if (new Date(Date.now() + 3.5 * 3600e3).getUTCFullYear() === 2026) return x;
+  if (x instanceof RegExp) return new RegExp(of26(x.source), x.flags);
+  if (Array.isArray(x)) return x.map(of26);
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, of26(v)]));
+  return typeof x === 'string' ? x.replace(/(\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|in November)(?! 2026)/gi, '$1 2026') : x;
+}
+
 // Dashboard chart on the real Chart.js: the same file the page loads from the CDN (same
 // integrity hash), served here from node_modules.
 async function chartsRun(seed) {
@@ -4046,8 +4056,8 @@ async function chartsRun(seed) {
   await ctx.route(cdn, r => r.fulfill({ status: 200, contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: lib }));
   await ctx.route(url => !url.href.startsWith(base) && !cdn(url), r => r.abort());
   // Three crypto trades today: +$3, -$1, +$2.
-  const d = new Date(Date.now() - 5.5 * 3600e3), today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const tr = (i, exit, qty) => ({ id: 'ch' + i, accountId: 'acc_cry', date: today, exitDate: today, time: '10:1' + i, exitTime: '11:00', symbol: 'BTCUSD', direction: 'long', entry: 100, exit, stop: 99, qty, fees: 0, leverage: 10, setup: 'Breakout', notes: '', updatedAt: seed.savedAt, pnl: (exit - 100) * qty, risk: qty, r: exit - 100 });
+  const today = new Date().toISOString().slice(0, 10); // the journal's day: India time from 05:30, so the UTC date
+  const tr = (i, exit, qty) => ({ id: 'ch' + i, accountId: 'acc_cry', date: today, exitDate: today, time: '05:3' + i, exitTime: '05:33', symbol: 'BTCUSD', direction: 'long', entry: 100, exit, stop: 99, qty, fees: 0, leverage: 10, setup: 'Breakout', notes: '', updatedAt: seed.savedAt, pnl: (exit - 100) * qty, risk: qty, r: exit - 100 });
   const data = Object.assign({}, seed, { trades: [tr(0, 101, 3), tr(1, 99.5, 2), tr(2, 102, 1)] });
   await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(data));
   const page = await ctx.newPage();
@@ -4130,7 +4140,7 @@ async function demoAccountRun(seed) {
     t = await text('risk');
     check(/2% \$101\.76 \+1\.76%/.test(t), '2% row (100 → 101.7586): ' + t.slice(0, 1400));
     const first = await trades(() => page.$eval('#sigDemoTrades tbody tr', tr => tr.innerText.replace(/\s+/g, ' ').trim()));
-    check(/^7 7 Oct 10:00 S6USD Long 4H 1\.00% -1\.00R SL \$1\.02 \$101\.96 · 1\.0x — -\$0\.08 -\$1\.02 \$100\.94$/.test(first), 'newest trade first, with its fee: ' + first);
+    check(of26(/^7 7 Oct 10:00 S6USD Long 4H 1\.00% -1\.00R SL \$1\.02 \$101\.96 · 1\.0x — -\$0\.08 -\$1\.02 \$100\.94$/).test(first), 'newest trade first, with its fee: ' + first);
     t = await text('why');
     check(t.includes('Real orders off') && t.includes('every trade at its exact risk ÷ stop size') && t.includes('(0 of 7 placed)'), 'real orders off says so, and that none of these made-up coins is on Delta: ' + t);
     // Fees (lakky, 2026-11-07): on by default at Delta's rates and said in money. Worked out
@@ -4196,7 +4206,7 @@ async function demoAccountRun(seed) {
     // The other lines, by hand: 3 won, 4 lost, +$0.9398 over 7 trades = +$0.13 and +1R / 7; won 2 + 0.9997 + 1.9992 = 4.9989, lost 1.02 + 1.0098 + 1.0097 + 1.0196 = 4.0591.
     const lines = await page.evaluate(() => { const l = plDemoLines(plDemo(sigGraded(sigView.pairs), sigView.pairs)), d = document.createElement('div'); return ['n', 'win', 'avg', 'pf'].map(k => { d.innerHTML = l[k]; return d.textContent; }).join(' | '); });
     check(lines === 'Demo 7 taken | Demo 42.9% · 3 W · 4 L | Demo +$0.13 · +0.14R | Demo 1.23', 'Demo lines on top: ' + lines);
-    check(await topDD() === 'Demo -2.0% · $102.00 → $99.96 | 1 Oct – 5 Oct', 'Demo fall under Max drawdown: ' + await topDD());
+    check(await topDD() === of26('Demo -2.0% · $102.00 → $99.96 | 1 Oct – 5 Oct'), 'Demo fall under Max drawdown: ' + await topDD());
     // A new balance redraws the results and keeps the box focused.
     await page.fill('#sigDemoStart', '1000');
     check(await page.evaluate(() => document.activeElement && document.activeElement.id) === 'sigDemoStart', 'typing keeps focus in the balance box');
@@ -5018,7 +5028,7 @@ async function demoDeepRun(seed) {
       pts: document.querySelector('#sigDemoPlot polyline').getAttribute('points').split(' ').length }));
     check(JSON.stringify(c.y) === '["$100","$101","$102","$103","$104"]' && c.start === 'start $100', 'price axis $100-$104 and the start line: ' + JSON.stringify(c));
     // As they happen (v.221) a point is the day its trade closed: the last, ETH 15 Oct 20:10 held 24h, closed on the 16th.
-    check(c.x.length === 4 && c.x[0] === f.d5 && c.x[3] === f.d16 && c.pts === 10, 'dates from the first trade to the last close (a day once), a point per trade and the start: ' + JSON.stringify(c));
+    check(c.x.length === 4 && c.x[0] === of26(f.d5) && c.x[3] === of26(f.d16) && c.pts === 10, 'dates from the first trade to the last close (a day once), a point per trade and the start: ' + JSON.stringify(c));
     check(c.dd === 'Drawdown from the last high · max -0.98%' && c.y2[1] === '-1.0%', 'drawdown 1 from 102 = -0.98%: ' + JSON.stringify(c));
     await page.$eval('#sigDemoPlot', el => el.scrollIntoView({ block: 'center' }));
     const b = await page.$eval('#sigDemoPlot', el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
@@ -5112,7 +5122,7 @@ async function demoDeepRun(seed) {
     const keys = await page.evaluate(() => { vwSet('demo', 'wl'); return ['avgw', 'avgl', 'payoff', 'exp', 'pf', 'wstreak', 'lstreak', 'fees'].map((k, i) => k + ' ' + document.querySelectorAll('#plDmWl tbody tr')[i].innerText.replace(/\s+/g, ' ').trim().toLowerCase()); });
     const wantK = ['avgw avg win +$1.60 +1.60r · 5 wins', 'avgl avg loss -$1.00 -1.00r · 4 losses', 'payoff payoff 1.60 break-even at 38% won · you 56%', 'exp expectancy +$0.44 +0.44r a trade',
       'pf profit factor 2.00 won $8.00 ÷ lost $4.00', 'wstreak win streak 1 won +$2.00 · ' + f.d5.toLowerCase(), 'lstreak losing streak 1 lost -$1.00 (-0.98%) · ' + f.d5.toLowerCase(), 'fees fees $0.74 9% of what winners made'];
-    check(JSON.stringify(keys) === JSON.stringify(wantK), 'wins, losses and streaks by hand: ' + JSON.stringify(keys));
+    check(JSON.stringify(keys) === JSON.stringify(of26(wantK)), 'wins, losses and streaks by hand: ' + JSON.stringify(keys));
     // What to improve: groups of 3+; Short = Resistance TL here, so it shows once, by its level / type name.
     const tips = await page.evaluate(() => (tDemoGo('#sigDemoBad'), { bad: document.getElementById('plDemo').innerText.replace(/\s+/g, ' ').trim(), good: [...document.querySelectorAll('#sigDemoGood tbody tr')].map(b => b.innerText.replace(/\s+/g, ' ').trim()) }));
     check(/No group of 3\+ trades lost money\./.test(tips.bad) && JSON.stringify(tips.good) === JSON.stringify(['Level / type Support TL 6 50% +0.33R +$2.00', 'Level / type Resistance TL 3 67% +0.67R +$2.00']),
@@ -5258,7 +5268,7 @@ async function demoRealRun(seed) {
       /^3 3 Oct 10:00 DOGEUSD Short 4H 0\.07% \+2\.00R Skipped: stop 0\.070% is under the 0\.1% min$/,
       /^2 2 Oct 10:00 ETHUSD Long 4H 0\.50% \+2\.00R \+2R \$1\.90 \$380\.80 · 3\.8x 0\.17 ETH /,
       /^1 1 Oct 10:00 BTCUSD Long 4H 4\.00% -1\.00R Skipped: 1 contract \(0\.001 BTC\) = \$75\.00 risks \$3\.00 at this stop, more than the \$2\.00 planned$/];
-    want.forEach((re, i) => check(re.test(rows[i] || ''), 'trade row ' + (8 - i) + ' ' + re + ': ' + rows[i]));
+    want.forEach((re, i) => check(of26(re).test(rows[i] || ''), 'trade row ' + (8 - i) + ' ' + re + ': ' + rows[i]));
     // What to improve: the 4 skipped would have made -1 +2 -1 +1 = +1R, 2 of them won, by reason.
     const skips = await page.$eval('#sigDemoSkips', el => [el.innerText.replace(/\s+/g, ' ').trim(), [...el.querySelectorAll('.demo-chip')].map(c => c.textContent)]).catch(() => null);
     check(skips && skips[0].endsWith('smaller than 1 contract 1 0 -1.00R stop under 0.1% 1 1 +2.00R stop within 3 ticks 1 0 -1.00R not on Delta 1 1 +1.00R All skipped 4 2 +1.00R'), 'skipped alerts summed by reason: ' + JSON.stringify(skips));
@@ -5272,7 +5282,7 @@ async function demoRealRun(seed) {
     await page.click('#sigDemo button[data-lot1="one"]');
     t = await text();
     check(t.includes('Final balance $99.16') && t.includes('5 of 8 placed') && t.includes('1 taken at 1 contract (more than planned, never over 2× the plan) up to 3.0% of balance') && t.includes('Too small for 1 contract: taken at 1 contract if it risks up to 2× the plan'), 'take 1 contract → $99.16: ' + t.slice(0, 1800));
-    check(/^1 1 Oct 10:00 BTCUSD Long 4H 4\.00% -1\.00R SL \$3\.00 \$75\.00 · 0\.8x 0\.001 BTC min /.test(await page.$eval('#sigDemoTrades tbody tr:last-child', tr => tr.innerText.replace(/\s+/g, ' ').trim())), 'BTC at 1 contract');
+    check(of26(/^1 1 Oct 10:00 BTCUSD Long 4H 4\.00% -1\.00R SL \$3\.00 \$75\.00 · 0\.8x 0\.001 BTC min /).test(await page.$eval('#sigDemoTrades tbody tr:last-child', tr => tr.innerText.replace(/\s+/g, ' ').trim())), 'BTC at 1 contract');
     // Limit 1.5× still takes BTC ($3 = 1.5 × $2); 1.5× is the edge, so a smaller plan skips it.
     await page.selectOption('#sigDemoLot1Cap', '1.5');
     check((await text()).includes('Final balance $99.16'), '1.5× limit still takes BTC at exactly 1.5×');
@@ -5300,6 +5310,7 @@ async function demoRealRun(seed) {
     check((await text()).includes('as many contracts as the risk allows, never more risk than planned') && !(await page.$('#sigDemoLot1Cap')), 'Max within risk says so, no limit box');
     // Min stop 0: DOGE is placed (0.07% stop, $2 / 0.0007 = $2,872 needs 28x of 100x, 400 x $7.18).
     await page.fill('#sigDemoMinStop', '0');
+    await page.waitForFunction(() => tDemoAt('set', 'why', 'tr').includes('5 of 8 placed'), null, { timeout: 5000 }).catch(() => {});
     t = await text();
     check(t.includes('5 of 8 placed') && !t.includes('stop under'), 'min stop 0 places DOGE: ' + t.slice(0, 1400));
     for (const v of ['-1', '11', '']) { await page.fill('#sigDemoMinStop', v); check((await text()).includes('Enter the min stop'), 'min stop "' + v + '" says what is wrong'); }
@@ -12521,6 +12532,19 @@ async function lpTrailRun() {
     check(vx.n === 64 && vx.dif > 20 && vx.base[0] === 'Same as rules (2R)', 'TP and trail: ' + JSON.stringify(vx));
     check(vs.n === 5 + (2 + 3 + 4 + 5 + 6) + 5 * 4 && vs.time === 10 && vs.dif > 10, 'Trail SL: ' + JSON.stringify(vs));
     check(vv.dif > 1 && va.dif > 5 && vv.n === 4 && /^Only your BTC volatility row \(skip over 1\.5x\)/.test(vv.base[0]) && va.n === 10 && va.base[0] === 'No ADX filter in the phase', 'BTC volatility / ADX: ' + JSON.stringify([vv, va]));
+    // Exit at on Scanner: an alert the scanner called unfilled counts under the phase's own target (its walk decides), so its prices are
+    // read too. Until v12.39 they were not: the totals hung on which pages had read them before.
+    const late = await page.evaluate(async () => {
+      const was = [state.ui.sigTgt, tgtOne, tgtReady]; state.ui.sigTgt = ''; tgtReady = true;
+      const g0 = sigView.pairs.find(p => !tgtWhy(p.signal) && p.signal.market !== 'NSE').signal;
+      const g = Object.assign({}, g0, { id: 'late1', key: 'late|1', price: g0.price * 0.9, stop: g0.stop * 0.9, filled: false, outcome: '', resultR: null, hasReportR: true }), pr = { signal: g, trade: null }, read = [];
+      tgtOne = async x => { read.push(x.id); return { none: 1, v: TGT_WALK_V }; };
+      const r = { base: withOutcomeCache(() => inSigScope(() => !!tgtBase(pr))) };
+      try { await inSigScope(() => tgtLoad([pr])); r.plain = read.slice(); await inSigScope(() => tgtLoad([pr], false, true)); await new Promise(f => setTimeout(f, 300)); r.late = read.slice(); }
+      finally { state.ui.sigTgt = was[0]; tgtOne = was[1]; tgtReady = was[2]; }
+      return r;
+    });
+    check(late.base === false && !late.plain.length && late.late.join() === 'late1', 'alerts the scanner called unfilled are read for a phase target: ' + JSON.stringify(late));
     // off, a view still tries them; a tap turns the phase on
     await put({ on: false, keep: ['spbr'] }); await view('sl'); const off = await page.evaluate(() => { const r = LP_TRY.sl.rows[3]; if (sigLpOpt().on) return 'on'; document.querySelector('#sigLpTry_sl tr[data-siglptry]').click(); return sigLpOpt().on && sigLpOpt().sl && r ? '' : JSON.stringify(sigLpOpt()); }); check(!off, 'from Off: ' + off);
     // 5) Best mixes in all four Best by orders (win rate and max drawdown since v.370): one pair worked out by hand (each type mix with
@@ -16422,7 +16446,7 @@ async function btcDayCountsRun(seed) {
     check(bull.mf === 'bull' && bull.ids === wBull && !bull.why, 'its Bullish button keeps the bullish days: ' + bull.ids + ' want ' + wBull);
     // 3. lakky's view: a channel with no alerts in the period. The period is named, with the last alert's day, and it says the BTC day is not the cause.
     await page.evaluate(() => { state.ui.sigChan = 'CRYPTO 1D'; state.ui.sigPeriod = { mode: 'custom', from: '2026-09-19', to: '2026-09-20' }; save(); renderSignalsTable(); });
-    const per = await read(), dd = await page.evaluate(() => ['2026-09-19', '2026-09-20', '2026-09-05'].map(fmtDay)); // "19 Sep" or "19 Sept", by the browser
+    const per = await read(), dd = await page.evaluate(() => ['2026-09-19', '2026-09-20', '2026-09-05'].map(fmtDayYr)); // "19 Sep" or "19 Sept", by the browser
     check(per.why === 'period' && per.txt.includes('No trendline alerts on CRYPTO 1D from ' + dd[0] + ' to ' + dd[1] + ' (the last was on ' + dd[2] + '). The period empties it, not the BTC day row.') && /All history/.test(per.txt)
       && JSON.stringify(per.n) === want({ all: 0, bull: 0, bear: 0, side: 0, wtr: 0, atr: 0 }), 'period empties it, said so: ' + JSON.stringify(per));
     await page.evaluate(() => setSigPeriod('7d'));

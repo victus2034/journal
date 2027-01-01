@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.38">
+  <meta name="app-version" content="12.39">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1014,6 +1014,7 @@
     /* Controls */
     .pl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.7rem 1rem;margin-bottom:.9rem}
     .pl-seg{display:inline-flex;border:1px solid var(--line2);border-radius:5px;overflow:hidden}
+    .pl-ctl>.pl-seg{flex-wrap:wrap;max-width:100%} /* too many buttons for an iPad: a second row, not a cut one */
     .pl-seg.sm{flex-wrap:wrap;border:0;gap:.3rem;overflow:visible}
     .pl-chip{font-size:13px;padding:.35rem .8rem;background:var(--surface);color:var(--txt);border-left:1px solid var(--line2);white-space:nowrap}
     .pl-seg>.pl-chip:first-child{border-left:0}
@@ -1099,6 +1100,7 @@
     .cx-two>.cx-facts:first-child{max-width:300px}
     .cx-two:has(.demo-sub){align-items:start}
     /* A laptop: beside the 300px of facts a table of bars had 14 to 174px left for its bars, so they vanished. The facts go under it there. */
+    @media (min-width:700px) and (max-width:1279.98px){.pl-t.vt-mka th:first-child{width:19%}.pl-t.vt-mka .bk-b.mo{margin-right:5.9rem}.pl-t.vt-mka .bk-b.mo.two{margin-left:5.9rem}.pl-t.vt-mka .bk-b b{font-size:13px;padding:0 6px}}
     @media (min-width:1280px) and (max-width:1535.98px){.cx-two:has(>.cx-facts):has(>.cx-m .vt .bk-b){grid-template-columns:minmax(0,1fr)}.cx-two:has(>.cx-m .vt .bk-b)>.cx-facts{flex-direction:row;flex-wrap:wrap}.cx-two:has(>.cx-m .vt .bk-b)>.cx-facts>div{flex:1 1 150px;border-top:0}}
     .cx-box{padding:1.15rem 1.3rem 0;display:flex;flex-direction:column}
     .cx-box>.cx-plot{flex:1 0 auto}
@@ -6745,7 +6747,7 @@
       // The coins in view first, then the rest for the report's Top coins compare.
       tgtGen++;
       // A losing phase with its own exits (v.346) reads the walks even when Exit at is Scanner.
-      if (sigTgt() || (lpOnT && sigLpOpt(kind).ex)) { sigView.mkt.pre = sigLimitOn() || lpOnT ? preLimit : sigView.pairs; const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() || lpOnT ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : [], newsAsk); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs))); }, 0); }
+      if (sigTgt() || (lpOnT && sigLpOpt(kind).ex)) { sigView.mkt.pre = sigLimitOn() || lpOnT ? preLimit : sigView.pairs; const ps = sigView.pairs.concat(coinKeep ? sigView.preCoin.filter(pr => !coinKeep(pr.signal)) : [], sigLimitOn() || lpOnT ? (inView => preLimit.filter(pr => !inView.has(pr)))(new Set(sigView.pairs)) : [], newsAsk); setTimeout(() => { slcLoad(slcWant(ps)); tgtLoad(ps.concat(slCmpPairs(sigView.pairs)), false, lpOnT && !!sigLpOpt(kind).ex); }, 0); }
       sigView.span = sigCover(sigSpanOf(inView), range);
       // What the rule filters worked on: the note under them and the Calendar's empty months read who left the alerts out (sigLeftBy).
       const left = sigView.left = { inView, kept: sigView.pairs, o: { btcHere, niftyHere, skip: lpInd.skip, emaO, volX, adxO, dowK, grK }, rest: [[[sigCapN() ? "Max trades" : "", sigOneOn() ? "One per coin" : ""].filter(Boolean).join(" / "), preLimit, preLp], ["Losing phase", preLp, sigView.preBig], ["Big wins", sigView.preBig, pairs], ["Tiny stops", pairs, sigView.pairs]], coins: () => fqCoins(chanPairs, assetKeep, coinKeepOf(coinSet)) };
@@ -14236,7 +14238,9 @@
     // tgtGen: one per draw of the Signals tab; tgtWant: the draw that last asked for each read.
     let tgtGen = 0;
     const tgtWant = {}, tgtQ = [], tgtQIn = {};
-    async function tgtLoad(pairs, last) {
+    // late: a losing phase's own target plays alerts the scanner called unfilled too (see tgtBase), with Exit at on Scanner as well: their
+    // walks are read like the others. They were not, so the answer hung on what other pages had read before (v12.39).
+    async function tgtLoad(pairs, last, late) {
       // Offline, every read would fail: wait for the connection (the "online" event redraws).
       if (!tgtReady || navigator.onLine === false) return;
       if (dcxPending()) { dcxTree().then(() => renderSignalsTable(), () => {}); return; }
@@ -14254,7 +14258,7 @@
         // A walk kept by a build before v.186 (no v: its candle size came from the alert's age) is walked again on 15m.
         // A walk still open is walked again after TGT_LIVE_MS, as new candles come in.
         const live = tgtLive[k], again = !!live && !tgtNoData(live) && Date.now() - (live.at || 0) > TGT_LIVE_MS;
-        if (seen[k] || (c && c.v === (isNseSig(g) ? NSE_WALK_V : TGT_WALK_V) && ((c.none && !tgtStale(g, c) && !tgtNoneEarly(g)) || (Array.isArray(c.p) && (hold !== "tp" || c.tr) && ((c.ft != null && c.ps) || !times)))) || (tgtTried[k] && !again) || tgtWhy(g) || !tgtBase({ signal: g })) return false;
+        if (seen[k] || (c && c.v === (isNseSig(g) ? NSE_WALK_V : TGT_WALK_V) && ((c.none && !tgtStale(g, c) && !tgtNoneEarly(g)) || (Array.isArray(c.p) && (hold !== "tp" || c.tr) && ((c.ft != null && c.ps) || !times)))) || (tgtTried[k] && !again) || tgtWhy(g) || !(late || tgtBase({ signal: g }))) return false;
         return (seen[k] = true);
       });
       // Already reading: what this view needs goes to the front of the line (a setting
@@ -25071,9 +25075,9 @@
       if (T && T.key === key) return T;
       // Prices first, and the daily candles. With Exit at on Scanner nothing asked for the prices yet; asked: nothing more to read.
       if (walks && navigator.onLine !== false) {
-        const left = pairs.filter(pr => !pr.signal.slNone && !tgtWhy(pr.signal) && tgtBase(pr) && !tgtPath(pr.signal) && tgtTried[tgtHoldKey(pr.signal, sigHold())] !== 2).length, asked = kind + ws + sigHold();
+        const late = mix || id === "exit" || !!lp.ex, left = pairs.filter(pr => !pr.signal.slNone && !tgtWhy(pr.signal) && (late || tgtBase(pr)) && !tgtPath(pr.signal) && tgtTried[tgtHoldKey(pr.signal, sigHold())] !== 2).length, asked = kind + ws + sigHold();
         if (left && (tgtBusy || slcBusy)) return { wait: "Reading prices", left };
-        if (left && LP_TRY.asked !== asked) { LP_TRY.asked = asked; setTimeout(() => { slcLoad(slcWant(pairs)); tgtLoad(pairs); if (!tgtBusy && !slcBusy && !dcxPending()) draw(); }, 0); return { wait: "Reading prices", left }; }
+        if (left && LP_TRY.asked !== asked) { LP_TRY.asked = asked; setTimeout(() => { slcLoad(slcWant(pairs)); tgtLoad(pairs, false, late); if (!tgtBusy && !slcBusy && !dcxPending()) draw(); }, 0); return { wait: "Reading prices", left }; }
       }
       if (ind) { const left = Math.max(sigEmaLoad(pairs, { src: "coin" }, renderSignalsTable), sigEmaLoad(pairs, { src: "btc" }, renderSignalsTable)); if (left) return { wait: "Reading daily candles", left }; }
       // The orders of Best mixes share what their runs work out (each alert under each TP, trail and stop), and only the one picked goes on.
@@ -31119,6 +31123,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.39', pr: 397, title: 'Losing phase: the same answer on every device', date: '2027-01-01', pts: ['Losing phase > Best mixes and Own TP / trail with Exit at on Scanner left out alerts whose prices no other page had read, so two devices could show different totals. It reads them itself now.', 'iPad: No result, the last button of the Alerts list, was cut off, and Market days > BTC trend had no room for its bars.', 'The weekly check opens every page at iPad size too.'] },
       { v: '12.38', pr: 396, title: 'The old design is gone from the code', date: '2027-01-01', pts: ['The code of the design from before December, still sent with every page, is taken out: the page is 9% smaller. Every page was compared before and after.', 'Turning an iPad, or making a window narrower, draws the page again for the new width.', 'Analysis on a broker account: a tap on a pair changes the page at once, and Report rows on a trade opens that trade in the list.'] },
       { v: '12.37', pr: 395, title: 'Small laptop screens, and the right Fill rate', date: '2027-01-01', pts: ['On a screen 1280 to 1535 wide the bars in Breakdowns, Trade frequency and Market days had no room and vanished. The facts beside them now stand under the table there.', 'Analysis > Report: the marks beside a small curve repeated (-$1, -$1, $0). They show cents now. Profit factor says no win or loss yet in place of 0.00.', 'The weekly check now also opens every page at that size and looks for bars with no room.', 'Signals > Backtest report: Fill rate and the breakdown tables counted the scanner\'s fills even with an Exit at or Early entry picked (81 filled for 90 trades). They now count the fills of the rules picked.', 'Back in view: the price move in %, the day you picked in Hour by hour, why prices are missing when offline, and the candle a plan closed in (Demo vs you).'] },
       { v: '12.36', pr: 394, title: 'Three more bugs fixed', date: '2027-01-01', pts: ['Analysis: a tap on BTC day or BTC move did nothing until you had opened the Market page once. It works right away now.', 'Estimator: a Period with no alerts left the page empty. It says why now.', 'Alert log, My trades with no alert: the first line printed code in place of a date.'] },

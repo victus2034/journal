@@ -28,7 +28,9 @@ import { pushConfig, sendPush } from './push.mjs';
 export const SCREENS = {
   dark: { name: 'laptop, dark', dark: true, viewport: { width: 1520, height: 800 } },
   light: { name: 'small laptop, light', taps: false, viewport: { width: 1366, height: 768 } },
-  phone: { name: 'phone, dark', taps: true, dark: true, phone: true, viewport: { width: 390, height: 800 } }
+  phone: { name: 'phone, dark', taps: true, dark: true, phone: true, viewport: { width: 390, height: 800 } },
+  // Held upright, looked at only: wider than a phone, narrower than the laptop layout (Jan 2027: no check had opened one).
+  tablet: { name: 'iPad, light', taps: false, tablet: true, viewport: { width: 820, height: 1180 } }
 };
 export const PARTS = ['home', 'analysis', 'calculator', 'settings', 'zone', 'fib', 'trendline', 'auto'];
 export const KINDS = [['error', 'Pages open without an error'], ['empty', 'Every page has something on it'], ['dead', 'Every button does something'], ['bad', 'No broken text'], ['list', 'Drop-down lists can be read'],
