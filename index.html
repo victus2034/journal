@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.43">
+  <meta name="app-version" content="12.45">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1139,6 +1139,7 @@
       .vt-bb th:nth-child(1){width:25%}.vt-bb th:nth-child(4){width:19%}.vt-bb th:nth-child(2){width:11%}.vt-bb th:nth-child(3){width:12%}.vt-bb th:last-child{width:20%}.vt-bb td{height:42px;line-height:1.3;padding-top:.3rem!important;padding-bottom:.3rem!important}
       .vt-pt th:nth-child(1){width:16%}.vt-pt th:nth-child(2){width:10%}.vt-pt th:nth-child(3){width:7%}.vt-pt th:nth-child(4){width:15%}.vt-pt th:nth-child(5){width:10%}.vt-pt th:nth-child(6){width:11%}.vt-pt th:last-child{width:15%}.vt-pt td{height:44px;line-height:1.3;padding-top:.3rem!important;padding-bottom:.3rem!important}.vt-pt td:is(:nth-child(4),:nth-child(7)){white-space:normal!important}.vt-pt :is(th,td){padding-left:.45rem;padding-right:.45rem}.vt-pw th:nth-child(1){width:26%}.vt-pw th:nth-child(2){width:12%}.vt-pw td{white-space:normal!important}
       .vt-bh th:first-child{width:22%}.vt-bh td{height:40px;white-space:normal!important;line-height:1.45}
+      .vt-ck th:nth-child(1){width:16.5%}.vt-ck th:nth-child(2){width:12%}.vt-ck th:nth-child(5){width:8.5%}.vt-ck th:nth-child(6){width:9.5%}.vt-ck th:nth-child(7){width:8%}.vt-ck th:last-child{width:22%}.vt-ck td{height:50px}.vt-ck td small{display:block;line-height:1.3}
       .vt-bv th:nth-child(1){width:15%}.vt-bv th:nth-child(2){width:12.5%}.vt-bv th:nth-child(3){width:33%}.vt-bv th:last-child{width:18%}.vt-bv td{height:40px}
       .vt-bp th:first-child{width:50.5%}.vt-bp th:nth-child(5){width:6.8%}.vt-bp th:last-child{width:14%}#botSetups td.num small{white-space:nowrap}.vt-bp :is(th,td){padding-left:.4rem;padding-right:.4rem}.vt-bp td{padding-top:.5rem!important;padding-bottom:.55rem!important}#sigBot .vt-lc td{height:31px;padding-top:.15rem!important;padding-bottom:.15rem!important}.vt-od th:first-child{width:46%}.vt-od td{height:48px}.vt-bg th:first-child{width:17%}.vt-bg th:last-child{width:22%}.vt-bt th:nth-child(1){width:17%}.vt-bt th:nth-child(2){width:13%}.vt-bt th:nth-child(3){width:28%}.vt-bt td{height:40px}
       .vt-bl th:nth-child(1){width:17%}.vt-bl th:nth-child(2){width:24%}.vt-bl th:last-child{width:14%}.vt-bl td{height:52px;white-space:normal!important;line-height:1.45}
@@ -26100,6 +26101,90 @@
     function botVsDays() { const d = Number(state.ui.botVsDays); return d === 30 || d === 90 ? d : 7; }
     function botVsSet(d) { state.ui.botVsDays = d; botVsOpen = true; save(); renderSignalsTable(); }
     let botVsOpen = false;
+    // ---- Every live trade against its own backtest (lakky, 2027-01-01: "Yes do it" to "for every bot trade, compares entry, exit, fees
+    // and R with what the backtest expected"). Each order is played again on its own alert with the rules it was placed with (they are on
+    // the order: target, Trail TP, SL shift, Partial, SL rule, early entry), not today's: botVsBacktest above plays today's strategies, so
+    // a trade of one since turned off had nothing to compare with. ----
+    // Orders with no spec are the bot's built-in setups; their SL rule and early entry were never changed from these.
+    const BOT_SL_DEF = { fib: ["body", 1, 0.05], trend: ["near", 0.75, 0.2], tl: ["near", 0.75, 0] }, BOT_CHK_SAME = 0.3, BOT_FEE_PCT = 0.0826;
+    // How the backtest plays order o, or null when its rules are not known.
+    function botPlayOf(o) {
+      const k = botStratOf(o), sp = o.sp || BOT_SL_DEF[k], r = o.rules === 0 ? BOT_DEMO_RULES : o.rules;
+      if (!sp || !r) return null;
+      return { tg: { r: r.target }, tr: r.step > 0 ? { step: r.step, gap: r.gap, unit: "R" } : null, px: r.pq > 0 ? { q: r.pq, at: r.pa, unit: "R", beQ: 0 } : null,
+        mv: r.fa > 0 ? { at: r.fa, to: 0, gap: r.fg, unit: "R" } : r.shAt > 0 ? { at: r.shAt, to: r.shTo, unit: "R" } : null,
+        s: { k: "chk", kind: o.kind === "FIB" ? "fib" : "trendline", custom: true, cfg: { sigTgt: "1.5R", sigHold: r.hold > 0 ? "20" : "tp", sigEarly: sp[2], sigSl: sp[0] === "alert" ? { mode: "" } : { mode: sp[0], gap: sp[1], pct: sp[1] } } } };
+    }
+    // What really happened: prices, fees and funding of the broker's own record when the trade is matched to one, else the bot's order log
+    // (est: its fee is the bot's assumed one). g: R before fees, cost: fees less funding received, in % of the position; r: after them.
+    function botRealOf(o, t) {
+      const px = t ? t.rep ? t.px : { entry: t.entry, exit: t.exit } : null, s = o.side === "short" ? -1 : 1, e = px && px.entry > 0 ? px.entry : o.price, x = px && px.exit > 0 ? px.exit : o.xp, risk = e > 0 && o.sl > 0 ? Math.abs(e - o.sl) / e * 100 : 0;
+      if (o.status !== "closed" || !(risk > 0)) return { e, x: 0, risk, r: null };
+      const g = x > 0 ? s * (x - e) / e * 100 / risk : o.r != null ? o.r + BOT_FEE_PCT / (Math.abs(o.price - o.sl) / o.price * 100) : null;
+      if (g == null) return { e, x: 0, risk, r: null };
+      const size = t ? tradeNotional(t) : 0, paid = size > 0 && isFinite(t.fees), fee = paid ? t.fees / size * 100 : BOT_FEE_PCT, fund = paid && isFinite(t.funding) ? -t.funding / size * 100 : 0, cost = fee + fund;
+      return { e, x: x > 0 ? x : e * (1 + s * g * risk / 100), risk, g, fee, fund, cost, est: !paid, r: g - cost / risk };
+    }
+    // How a live trade ended when it was not the bot that closed it: "liq" (a Liquidation row in the broker's report, or a fee no order pays:
+    // both HYPE trades of 14 - 15 Nov, 20x with a stop 8 - 14% away, closed 3.5% off with 1.5% in fees, type "By Order"), "out" (by hand or
+    // by the exchange), "" the bot itself. Those say nothing about the strategy, so their totals stand apart.
+    function botEndedOf(o, t, a) {
+      if (a && !a.est && a.fee > 0.8) return "liq";
+      if (t && t.rep && btState().rows.some(r => /liquidat/i.test(r.type || "") && btSym(r.sym) === t.symbol && r.at >= t.openAt && r.at <= t.closeAt)) return "liq";
+      return /^closed outside/.test(o.why) ? "out" : "";
+    }
+    // The alert g0 of order o as the backtest plays it: { st: closed | open | nofill | wait | none, e, x, risk, g, cost, r, label, xt }.
+    function botExpOf(o, g0, c, want) {
+      const p = botPlayOf(o);
+      if (!p) return { st: "none", why: "its rules are not in the bot's file" };
+      return botWith(p.s, c, () => inSigScope(() => {
+        const rule = sigSlOn(), g = sigWithEarly(rule ? sigWithSl(g0, rule) : g0, sigEarlyOn()), pr = { signal: g };
+        if (g.slWait) { want.sl.push(g.slFrom); return { st: "wait" }; }
+        if (g.slNone) return { st: "none", why: "no candle for its SL" };
+        const bad = tgtWhy(g); if (bad) return { st: "none", why: bad === "bad stop" ? "entry already past its SL" : bad };
+        const w = tgtPath(g);
+        if (!w) { want.walk.push({ s: p.s, pr }); return { st: "wait" }; }
+        if (tgtNoData(w)) return { st: "none", why: w.none };
+        if (w.none) return { st: "nofill", e: signalEntry(g) };
+        const q = tgtScore(g, w, p.tg, false, p.mv, p.tr, p.px, true), e = signalEntry(g), risk = slPct(g), s = g.side === "short" ? -1 : 1, cost = sigFeePct(g);
+        if (!q) return { st: "none", why: "no result" };
+        const gr = q.r + cost / risk, tm = q.label === "Open" ? {} : demoTimesOf({ source: "target", at: q.at }, g);
+        return { st: /Open$/.test(q.label) ? "open" : "closed", e, x: e * (1 + s * gr * risk / 100), risk, g: gr, cost, r: q.r, label: demoExitOf(q.label), xt: tm.xt };
+      }));
+    }
+    // Why two R differ, adding up to live less backtest: the entry (at the live trade's risk), the costs, and the exit (the rest).
+    function botGapOf(side, a, b) {
+      const s = side === "short" ? -1 : 1, all = a.r - b.r, entry = s * (b.e - a.e) / a.e * 100 / a.risk, fees = b.cost / b.risk - a.cost / a.risk;
+      return { all, entry, fees, exit: all - entry - fees };
+    }
+    // { rows: [{ o, a: live, b: backtest, gap, kind: same | diff | open | btopen | nofill | none | wait, on, by }] newest first, wait }.
+    function botChkRows(c, load) {
+      const L = botOrders().filter(o => o.fill || o.status === "closed").sort((p, q) => p.placed - q.placed), base = {}, byKey = {}, seen = {}, want = { sl: [], walk: [] }, on = botOnNow(c);
+      L.forEach(o => { base[botKeyOf(o.id).base] = 1; });
+      (state.signals || []).forEach(g => { if ((g.kind === "trendline" || g.kind === "fib") && g.key && !isNseSig(g) && base[botKeyOf(g.key).base]) byKey[g.key] = g; });
+      const near = botKeyNear(Object.keys(byKey)), mt = botMatches(), ids = {}, tr = {};
+      Object.keys(mt).forEach(id => { ids[id] = mt[id].id; });
+      (state.trades || []).concat(reportBooks().closed).forEach(t => { if (ids[t.id]) tr[ids[t.id]] = t; });
+      const rows = L.map(o => {
+        const k = near(o.id, seen), g = byKey[k]; if (k) seen[k] = 1;
+        const a = botRealOf(o, tr[o.id]), b = g ? botExpOf(o, g, c, want) : { st: "none", why: "its alert is not on this device" }, row = { o, a, b, gap: null, on: on(o), by: "", ended: botEndedOf(o, tr[o.id], a) };
+        row.kind = b.st === "wait" ? "wait" : o.status !== "closed" ? "open" : b.st === "none" || a.r == null ? "none" : b.st === "nofill" || b.r == null ? "nofill" : b.st === "open" ? "btopen" : "";
+        if (!row.kind) {
+          const x = row.gap = botGapOf(o.side, a, b), big = ["exit", "entry", "fees"].sort((p, q) => Math.abs(x[q]) - Math.abs(x[p]))[0];
+          row.kind = Math.abs(x.all) < BOT_CHK_SAME ? "same" : "diff"; if (row.kind === "diff") row.by = big;
+        }
+        return row;
+      });
+      if (load && want.sl.length) setTimeout(() => slcLoad(want.sl), 0);
+      if (load) want.walk.forEach(y => botWith(y.s, c, () => inSigScope(() => { botTimes = true; try { tgtLoad([y.pr]); } finally { botTimes = false; } })));
+      return { rows: rows.reverse(), wait: rows.filter(r => r.kind === "wait").length };
+    }
+    // The totals of a list of those rows, only trades closed on both sides: the ones the bot ran to their end, and (out) the ones it did not.
+    function botChkSum(rows) {
+      const of = D => { const n = D.length, S = f => sum(D.map(f)); return { n, live: S(r => r.a.r), bt: S(r => r.b.r), gap: S(r => r.gap.all), entry: S(r => r.gap.entry), exit: S(r => r.gap.exit), fees: S(r => r.gap.fees), same: D.filter(r => r.kind === "same").length }; };
+      const all = rows.filter(r => r.gap), ran = all.filter(r => !r.ended), paid = ran.filter(r => !r.a.est), av = f => paid.length ? sum(paid.map(f)) / paid.length : null;
+      return Object.assign(of(ran), { paidN: paid.length, paid: av(r => r.a.cost), assumed: av(r => r.b.cost), out: of(all.filter(r => r.ended)), liq: rows.filter(r => r.ended === "liq").length });
+    }
     function botLockedHtml(id) {
       return '<div id="' + id + '" class="rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs p-3">🔒 Auto trade is private. Connect GitHub sync (Settings → Connections) to see the bot\'s strategies, rules and limits.</div>';
     }
@@ -29510,8 +29595,11 @@
       return { id: cText(id || o.pair + "@" + placed, 160), pair: cText(o.pair, 40), side: o.side, qty: botNum(o.qty), placed, fill, exit,
         status: cText(o.status || "", 12), price: botNum(o.fill_price) || botNum(o.entry), sl: botNum(o.sl),
         kind: /^tlbreak\|/.test(id) ? "TL BR" : /^tl\|/.test(id) ? "TL" : o.kind === "fib" || /^fib\|/.test(id) ? "FIB" : "", why: cText(o.exit_why || "", 40),
-        setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.setup_name || "", 40) : "", cid: o.setup === "custom" ? cText(o.custom_id || "", 30) : "", lvl: /^L[1-4]$/.test(String(o.level || "")) ? String(o.level) : "", plan: botNum(o.plan_entry), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk), rules: botRulesOf(o.rules == null ? 0 : o.rules) };
+        setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.setup_name || "", 40) : "", cid: o.setup === "custom" ? cText(o.custom_id || "", 30) : "", lvl: /^L[1-4]$/.test(String(o.level || "")) ? String(o.level) : "", plan: botNum(o.plan_entry), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk), rules: botRulesOf(o.rules == null ? 0 : o.rules), xp: botNum(o.exit_price), best: botNum(o.best_r), sp: botSlSpec(o.spec && typeof o.spec === "object" ? [o.spec.sl, o.spec.sl === "pct" ? o.spec.slPct : o.spec.slGap, o.spec.early] : 0) };
     }
+    // The SL rule and early entry an added strategy had when it placed an order (the order keeps its spec): [mode, gap or %, early %],
+    // for Auto trade > Trade by trade. 0: none in the file.
+    function botSlSpec(a) { return Array.isArray(a) && ["near", "body", "wick", "pct", "alert"].indexOf(a[0]) !== -1 ? [a[0], botNum(a[1]), botNum(a[2])] : 0; }
     // The exits the bot ran a trade with: its order's rules (target, Trail TP step and gap, SL shift, hold days),
     // for Demo vs you (lakky, 16 Dec: ARB's plan made +0.65R on a +0.75R SL shift while the bot shifted to +0.25R
     // and was closed there). 0: the order has none in the file (orders before 5 Dec), and the bot ran those on
@@ -29523,6 +29611,8 @@
       const n = (v, lo, hi) => { const x = v === null || v === "" || typeof v === "boolean" ? NaN : Number(v); return isFinite(x) && x >= lo && x <= hi ? x : NaN; };
       const pick = (a, b) => r[a] !== undefined ? r[a] : r[b];
       const o = { target: n(r.target, 0.1, 20), step: n(r.step, 0, 5), gap: n(r.gap, 0, 5), shAt: n(pick("shift_at", "shAt"), 0, 20), shTo: n(pick("shift_to", "shTo"), -5, 20), hold: n(pick("hold_days", "hold"), 0, 365) };
+      // Only on orders that have them: the Losing phase's own Trail SL (from fa R, fg R behind) and a Partial (share pq at pa R).
+      [["fa", "follow_at", 20], ["fg", "follow_gap", 5], ["pq", "part_share", 1], ["pa", "part_at", 20]].forEach(([k, f, hi]) => { const v = pick(f, k); if (v != null && v !== 0) o[k] = n(v, 0, hi); });
       return Object.keys(o).every(k => !isNaN(o[k])) ? o : null;
     }
     function botR(v) { const x = v === null || v === "" || typeof v === "boolean" ? NaN : Number(v); return isFinite(x) && Math.abs(x) < 1000 ? x : null; }
@@ -29534,7 +29624,7 @@
       const list = c.list.filter(o => o && typeof o === "object" && typeof o.id === "string" && typeof o.pair === "string" && (o.side === "long" || o.side === "short") && botNum(o.placed) && (botNum(o.fill) || botNum(o.exit)))
         .slice(-2000).map(o => ({ id: cText(o.id, 160), pair: cText(o.pair, 40), side: o.side, qty: botNum(o.qty), placed: botNum(o.placed), fill: botNum(o.fill), exit: botNum(o.exit),
           status: cText(o.status || "", 12), price: botNum(o.price), sl: botNum(o.sl), kind: cText(o.kind || "", 6), why: cText(o.why || "", 40),
-          setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.cname || "", 40) : "", cid: o.setup === "custom" ? cText(o.cid || "", 30) : "", lvl: /^L[1-4]$/.test(String(o.lvl || "")) ? String(o.lvl) : "", plan: botNum(o.plan), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk), rules: o.rules === undefined ? null : botRulesOf(o.rules) }));
+          setup: o.setup === "trend" ? "trend" : o.setup === "custom" ? "custom" : "", cname: o.setup === "custom" ? cText(o.cname || "", 40) : "", cid: o.setup === "custom" ? cText(o.cid || "", 30) : "", lvl: /^L[1-4]$/.test(String(o.lvl || "")) ? String(o.lvl) : "", plan: botNum(o.plan), r: botR(o.r), pnl: botMoneyOf(o.pnl), risk: botNum(o.risk), rules: o.rules === undefined ? null : botRulesOf(o.rules), xp: botNum(o.xp), best: botNum(o.best), sp: botSlSpec(o.sp) }));
       return { list, at: Number(c.at) > 0 ? Number(c.at) : 0, read: Number(c.read) > 0 ? Number(c.read) : 0, err: cText(c.err || "", 120), rules: typeof c.rules === "string" ? cText(c.rules, 600) : "" };
     }
     function botOrders() { const c = state.ui.botOrders; return c && Array.isArray(c.list) ? c.list : []; }
@@ -31383,6 +31473,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.45', pr: 404, title: 'Live vs backtest, trade by trade', date: '2027-01-01', pts: ['Signals → Auto trade → Trade by trade puts every live bot trade beside the backtest of its own alert: entry, exit, costs and R, the gap, and where it comes from.', 'Each trade is played with the rules the bot had when it placed it, so trades of strategies you turned off count too. Real prices, fees and funding come from CoinDCX.', 'Trades closed by hand or by the exchange stand apart. The old list is under Missed or extra. Nothing changes on the live bot.'] },
       { v: '12.43', pr: 402, title: 'Best settings: 3 cores on big lists', date: '2027-01-01', pts: ['A search of up to 60,000 alerts can use 3 processor cores. Until now a list over 12,000 was held to 2.', 'While a search runs, it says on how many cores, and Set up shows the cores setting too.', 'After a search the browser cut off it uses fewer cores for a day, not for good.'] },
       { v: '12.42', pr: 401, title: 'Best settings: back on 2 cores', date: '2027-01-01', pts: ['A search the browser had cut off once left Best settings on 1 processor core for good. It goes back to the normal number, once; your pick under Options > Processor cores still counts after that.', 'Each core is a little faster too. Same answers.'] },
       { v: '12.41', pr: 400, title: 'Faster with 44,000 alerts', date: '2027-01-01', pts: ['Changing SL or Early entry on a big list no longer freezes the page, and a wick or body SL is read about five times faster.', 'Best settings keeps many more played trades in memory, so a search of the 4H alerts walks far fewer of them twice. Same answers, number by number.', 'A tap on a filter of a long list shows at once, before the page is worked out again.'] },
@@ -34096,9 +34187,22 @@ n && u.cap > 0 && n.cash > u.cap ? cxF('Or grow into it', 'See Realistic answer'
             facts: [cxF('Live trades', cxInt(v.n), v.mode === 'set' && v.since ? 'since ' + day : 'closed, real fills'), b ? cxF('The backtest', cxInt(b.n) + ' trades', b.span) : null, v.off.n ? cxF('Turned-off strategies', R(v.off.tot), cxN(v.off.n, 'closed trade') + ', not judged', v.off.tot > 0 ? 'pos' : 'neg', 'botLvbOff') : null].filter(Boolean), how: (b ? 'Backtest: ' + b.label + ', ' + botLvbBaseSay(v) + ' (' + b.src + '). Priced at the scanner\'s exits (alert SL, 1R / 2R / breakeven, fees in), not the bot\'s own trail, so a small gap in average R is normal. ' : '') + 'Live: closed trades of the strategies on now, from the bot\'s order log, real fills, fees in. Normal range = 2 standard errors either side of what the backtest expects.' };
         },
         vs() {
+          const VS = [['took', 'Each live trade'], ['miss', 'Missed or extra']], tab = vwSub('botVsTab', VS), tabs = vwSeg('bot', 'botVsTab', VS, tab);
+          if (tab === 'took') {
+            const v = botChkRows(c, true), K = [['', 'All ' + v.rows.length], ['now', 'Strategy on now ' + v.rows.filter(r => r.on).length], ['diff', 'Differ ' + v.rows.filter(r => r.kind === 'diff').length]], k = vwSub('botChk', K), of = k === 'now' ? v.rows.filter(r => r.on) : k === 'diff' ? v.rows.filter(r => r.kind === 'diff') : v.rows, t = botChkSum(k === 'diff' ? v.rows : of);
+            const pg = vwPage(of, 7, (state.ui.vwPg || {}).botChk, "vwPgSet('bot','botChk',$)"), P = x => x > 0 ? String(+(+x).toPrecision(x >= 1000 ? 6 : 5)) : 'none', Z = x => Math.abs(x) < 0.005 ? 0 : x, r2 = x => R(Z(x)).replace(/R$/, ''), F = x => x == null ? 'none' : x.toFixed(2) + '%', two = (a, b) => '<b>' + a + '</b><small class="pl-mut">' + b + '</small>', avg = t.n ? t.gap / t.n : 0, big = [['exits', t.exit], ['entries', t.entry], ['fees', t.fees]].sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]))[0];
+            const say = r => { const w = r.o.why ? demoExitOf(r.o.why) : '', b = r.b; return r.kind === 'wait' ? 'reading prices…' : r.kind === 'open' ? 'Still open' : r.kind === 'none' ? esc(r.b.why || 'no result in the bot\'s file') : r.kind === 'nofill' ? 'The backtest never filled it' : r.kind === 'btopen' ? 'The backtest is still in it' + (r.ended ? '<small class="pl-mut">' + (r.ended === 'liq' ? 'liquidated' : 'closed outside the bot') + '</small>' : '') : r.kind === 'same' ? '<span class="pl-pos">As expected</span>' : '<b>' + { exit: 'Exit', entry: 'Entry', fees: 'Fees' }[r.by] + '</b><small class="pl-mut">' + esc(r.by === 'exit' ? (r.ended ? r.ended === 'liq' ? 'liquidated' : 'closed outside the bot' : w + (r.o.best > 0 && /^SL$/.test(w) ? ' after +' + r.o.best.toFixed(2) + 'R' : '')) + ', backtest ' + b.label : r.by === 'entry' ? 'filled ' + Math.abs((r.a.e / b.e - 1) * 100).toFixed(2) + '% away' : 'paid ' + F(r.a.cost) + ', backtest ' + F(b.cost)) + '</small>'; };
+            return { q: 'Did each live trade do what the backtest expected?', act: set,
+              a: !of.length ? ['', k === 'now' ? 'No trade yet with the strategy on now' : 'No live trade yet', '.'] : !t.n ? ['', v.wait ? 'Reading prices' : 'Nothing closed to compare yet', v.wait ? '…' : '.'] : ['', Math.abs(avg) < 0.1 ? 'Close to the backtest' : 'Live is ' + Math.abs(avg).toFixed(2) + 'R a trade ' + (avg < 0 ? 'behind' : 'ahead of') + ' the backtest', ': ' + R(t.live) + ' against ' + R(t.bt) + ' over ' + cxN(t.n, 'trade') + ' the bot ran itself' + (Math.abs(avg) < 0.1 ? '' : ', mostly from ' + big[0]) + '.' + (t.n < 30 ? ' Under 30 trades, so not a verdict yet.' : '')],
+              ctl: tabs + vwSeg('bot', 'botChk', K, k) + pg.html + (v.wait ? plWarn('Reading prices for ' + cxN(v.wait, 'trade') + ': the backtest side fills in as they come.') : ''),
+              main: plTbl([['Opened'], ['Coin'], ['Entry', 1], ['Exit', 1], ['Costs', 1], ['R', 1], ['Gap', 1], ['What differs', 0, '', 'wd']], pg.rows.map(r => { const a = r.a, b = r.b, has = b.r != null && b.st !== 'open'; return { attr: 'data-botchk="' + r.kind + '"', cells: [esc(balTimeText((r.o.fill || r.o.placed) * 1000)), '<b>' + esc(proCoin(r.o.pair)) + '</b><small class="pl-mut">' + (r.o.side === 'short' ? 'Sell' : 'Buy') + '</small>',
+                two(P(a.e), P(b.e)), two(a.r == null ? 'open' : P(a.x), has ? P(b.x) : b.st === 'open' ? 'open' : 'none'), two(a.r == null ? 'none' : (a.est ? '~' : '') + F(a.cost), F(b.cost)), two(a.r == null ? 'open' : plRv(a.r), b.r != null ? r2(b.r) + (b.st === 'open' ? ' so far' : '') : 'none'), r.gap ? '<b>' + plRv(Z(r.gap.all)) + '</b>' : '<span class="pl-mut">none</span>', say(r)] }; }), { id: 'botChkT', cls: 'pl-stack t1 vt vt-ck', empty: 'Nothing here.' }),
+              facts: [cxF('Live', R(t.live), cxN(t.n, 'trade') + ' the bot ran to the end', T(t.live), 'botChk_live'), cxF('The backtest', R(t.bt), 'the same alerts, same rules', T(t.bt), 'botChk_bt'), cxF('Gap', R(t.gap), 'exits ' + R(t.exit) + ', entries ' + R(t.entry) + ', fees ' + R(t.fees), T(t.gap), 'botChk_gap'), t.paidN ? cxF('Costs paid', F(t.paid), 'the backtest counts ' + F(t.assumed), '', 'botChk_fee') : null, t.out.n ? cxF('Closed outside the bot', cxN(t.out.n, 'trade'), (t.liq ? t.liq + ' liquidated. ' : '') + 'Live ' + R(t.out.live) + ', backtest ' + R(t.out.bt) + ', not in the numbers above', '', 'botChk_out') : null, cxF('As expected', t.same + ' of ' + t.n, 'within ' + BOT_CHK_SAME + 'R', '', 'botChk_same')].filter(Boolean),
+              how: 'Bold = the live trade, grey = the backtest of the same alert with the rules the bot had when it placed the order (on the order itself), so trades of strategies that are off now count too. Live prices, fees and funding are the broker\'s own where the trade is in your journal; ~ = not there, so the bot\'s assumed fee. Costs are % of the position, fees less funding received. The backtest counts no funding. Gap = live R less backtest R: entries + exits + fees add up to it. Closed outside the bot = by hand or by the exchange (a liquidation): that is not the strategy, so those stand apart. SL after +0.90R = the best the live trade reached first: a fill a little worse than the backtest\'s can miss a level it just touched. Only trades closed on both sides count.' };
+          }
           const days = botVsDays(), v = botVsBacktest(S, c, o, days), KIND = { same: 'Matches', diff: 'Different exit', missed: 'Missed by the bot', extra: 'Not in the backtest', open: 'Still open', off: 'Strategy off now' }, cmp = v.rows.length - v.n.off, off = v.n.diff + v.n.missed + v.n.extra, bad = v.rows.filter(r => r.kind !== 'same').concat(v.rows.filter(r => r.kind === 'same')), F = x => typeof x === 'number' ? '<b>' + plRv(x) + '</b>' : '<span class="pl-mut">' + esc(x) + '</span>', pg = vwPage(bad, 9, (state.ui.vwPg || {}).botVs, "vwPgSet('bot','botVs',$)");
           return { q: 'Did the bot do what the backtest says?', act: set, a: !v.rows.length ? ['', 'No trades in the last ' + days + ' days', ', in the bot or the backtest.'] : !cmp ? ['', 'Nothing to compare yet', ': ' + (v.n.off === 1 ? 'the 1 trade' : 'all ' + v.n.off + ' trades') + ' of these days came from strategies that are off now.'] : off ? ['', off + ' of ' + cmp + ' differ', ': ' + ['diff', 'missed', 'extra'].filter(k => v.n[k]).map(k => v.n[k] + ' ' + KIND[k].toLowerCase()).join(', ') + '.'] : ['', 'Yes', ': ' + cxN(v.n.same, 'trade') + ' the same' + (v.n.open ? ', ' + v.n.open + ' still open' : '') + '.'],
-            ctl: '<div id="botVsDays" class="pl-seg sm">' + [7, 30, 90].map(d => plChip(d === days, 'Last ' + d + ' days', "state.ui.vwPg=Object.assign({},state.ui.vwPg,{botVs:0});botVsSet(" + d + ')', 'data-botvsdays="' + d + '"')).join('') + '</div>' + pg.html + (v.wait ? plWarn('Reading prices for ' + cxN(v.wait, 'alert') + ': the backtest side fills in as they come.') : ''),
+            ctl: tabs + '<div id="botVsDays" class="pl-seg sm">' + [7, 30, 90].map(d => plChip(d === days, 'Last ' + d + ' days', "state.ui.vwPg=Object.assign({},state.ui.vwPg,{botVs:0});botVsSet(" + d + ')', 'data-botvsdays="' + d + '"')).join('') + '</div>' + pg.html + (v.wait ? plWarn('Reading prices for ' + cxN(v.wait, 'alert') + ': the backtest side fills in as they come.') : ''),
             main: plTbl([['Alert'], ['Coin'], ['Setup', 0, '', 'w2'], ['The bot', 1], ['The backtest', 1], ['What']], pg.rows.map(r => ({ attr: 'data-botvs="' + r.kind + '"', cells: [esc(balTimeText(r.t)), '<b>' + esc(r.coin) + '</b>', esc(r.what.replace(/ · /g, ', ') + (r.set && r.what.indexOf(r.set) === -1 ? ', ' + r.set : '')), F(r.bot), F(r.bt), '<span class="' + (r.kind === 'missed' || r.kind === 'extra' ? 'pl-neg' : r.kind === 'same' ? 'pl-pos' : '') + '">' + KIND[r.kind] + '</span>'] })), { id: 'botVsBt', cls: 'pl-stack t1 vt vt-bv', empty: 'Nothing to compare.' }),
             facts: [cxF('The bot', R(v.botR), cxN(v.botN, 'trade'), T(v.botR)), cxF('The backtest', R(v.btR), cxN(v.btN, 'trade'), T(v.btR)), cxF('Gap', R(v.botR - v.btR), 'the bot less the backtest', T(v.botR - v.btR)), cxF('Matches', String(v.n.same), 'of ' + cmp), v.n.off ? cxF('Strategy off now', cxN(v.n.off, 'trade'), 'not in these numbers') : null].filter(Boolean),
             how: 'Each alert of these days the bot traded, or the backtest would have (the bot\'s setups as saved, its coin and trade limits, kill switch left out). Different exit = 0.3R or more apart. The backtest reads CoinDCX 15m prices and the bot real fills, so small gaps are normal; missed or extra trades are worth a look. The ones that differ stand first.' };

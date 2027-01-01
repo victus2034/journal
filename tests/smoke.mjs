@@ -10864,7 +10864,7 @@ async function autoTradeRun() {
       if (done[1]) list.push(mk(done[1].key, done[1].bt + 1));
       state.ui.botOrders = Object.assign({}, keep, { list });
       const w = botVsBacktest(S, c, o, 400);
-      out.after = w.n; out.botN = w.botN; tBot('vs'); out.html = /backtest/i.test(document.getElementById('sigBot').innerText);
+      out.after = w.n; out.botN = w.botN; state.ui.vwSub = Object.assign({}, state.ui.vwSub, { botVsTab: 'miss' }); tBot('vs'); out.html = /backtest/i.test(document.getElementById('sigBot').innerText);
       out.want = { extra: 1, same: done[0] ? 1 : 0, diff: done[1] ? 1 : 0, missed: v.n.missed - Math.min(2, done.length) };
       // v.367: once the scanner's history is rebuilt its alerts have other keys than the ones the bot was sent. The same line or
       // level within a day is the same alert; one of 3 days later, and a second order on the same alert, are not in the backtest.
@@ -10873,9 +10873,42 @@ async function autoTradeRun() {
       state.ui.botOrders = Object.assign({}, keep, { list: two.map(x => mk(live(x, 3600), x.r.bt)).concat(two.length ? [mk(live(two[0], 7200), 0.5), mk(live(two[two.length - 1], 3 * 86400), 0.5)] : []) });
       const z = botVsBacktest(S, c, o, 400);
       out.names = { br: br.length, no: no.length, other: two.every(x => live(x, 3600) !== x.r.key), n: z.n, eg: done.slice(0, 2).map(r => r.key) };
-      tBot('vs'); out.page = document.getElementById('sigBot').innerText.replace(/\s+/g, ' ').slice(0, 900); out.card = /Did the bot do what the backtest says/.test(out.page); delete out.page; state.ui.botOrders = keep; tBot('sets');
+      tBot('vs'); out.page = document.getElementById('sigBot').innerText.replace(/\s+/g, ' ').slice(0, 900); out.card = /Did the bot do what the backtest says/.test(out.page); delete out.page; delete state.ui.vwSub.botVsTab; state.ui.botOrders = keep; tBot('sets');
       return out;
     });
+    // Trade by trade > Each live trade (v12.45): every order of the bot against its own alert, with the rules it was placed with.
+    const ck = await page.evaluate(async () => {
+      const keep = state.ui.botOrders, c = botLiveCfg(), out = {}, near = (a, b) => Math.abs(a - b) < 1e-6, now = Date.now() / 1000;
+      const gs = state.signals.filter(g => g.kind === 'trendline' && /^1d$/i.test(g.timeframe) && !isNseSig(g) && !tgtWhy(g) && g.key), one = {}, pick = gs.filter(g => { const b = botKeyOf(g.key).base; return one[b] ? false : (one[b] = true); }).slice(0, 12);
+      const raw = (g, x) => Object.assign({ id: g.key, pair: 'B-' + coinOf(g) + '_USDT', side: g.side, placed_ts: now - 9e5, fill_ts: now - 8e5, exit_ts: now - 7e5, status: 'closed', exchange_id: 'x', qty: 1, fill_price: g.entry, sl: g.stop, r: 0,
+        rules: { target: 1.5, step: 0, gap: 0, shift_at: 0, shift_to: 0, hold_days: 0 }, setup: 'custom', setup_name: 'Old one', custom_id: 'cgone1', spec: { sl: 'alert', early: 0 } }, x);
+      const put = L => { state.ui.botOrders = cleanBotOrders({ list: L.map(botOrderOf), at: now, read: now }); };
+      const read = async () => { let v = botChkRows(c, true); for (let i = 0; i < 120 && v.wait; i++) { await new Promise(r => setTimeout(r, 100)); v = botChkRows(c, true); } return v; };
+      put(pick.map(g => raw(g))); const v0 = await read(), by = {}; v0.rows.forEach(r => { by[r.o.id] = r.b; });
+      const shut = pick.filter(g => by[g.key].st === 'closed'); out.n = shut.length;
+      // the same answer as the Signals tab gives for that alert at 1.5R with its own stop
+      out.tab = shut.every(g => { const w = tgtPath(g, 'tp'), q = tgtScore(g, w, { r: 1.5 }, false, null, null, null); return near(q.r, by[g.key].r); });
+      const [p, q, r3, r4] = shut, live = (g, x) => raw(g, Object.assign({ exit_price: by[g.key].x }, x)), sg = g => g.side === 'short' ? -1 : 1, risk = g => Math.abs(g.entry - g.stop);
+      // as expected; an exit 1R worse; by hand 1R worse (stands apart); open; an alert not here
+      put([live(p), live(q, { exit_price: by[q.key].x - sg(q) * risk(q), exit_why: 'SL', best_r: 0.9 }), live(r3, { exit_price: by[r3.key].x - sg(r3) * risk(r3), exit_why: 'closed outside the bot' }), live(r4, { status: 'open', exit_ts: 0, r: null }), raw(p, { id: 'tl|NOPEUSD|1d|1|1|2@5' })]);
+      const v = await read(), of = id => v.rows.find(x => x.o.id === id), S = botChkSum(v.rows);
+      out.kinds = [p.key, q.key, r3.key, r4.key, 'tl|NOPEUSD|1d|1|1|2@5'].map(k => of(k).kind + '/' + of(k).by + '/' + of(k).ended).join(' ');
+      out.exit = near(of(q.key).gap.exit, -1) && near(of(q.key).gap.entry, 0) && S.n === 2 && near(S.exit, -1) && S.out.n === 1 && near(S.out.exit, -1);
+      out.sums = v.rows.filter(x => x.gap).every(x => near(x.gap.entry + x.gap.exit + x.gap.fees, x.gap.all) && near(x.a.r - x.b.r, x.gap.all));
+      tBot('vs'); const t = document.getElementById('sigBot').innerText.replace(/\s+/g, ' ');
+      out.page = document.querySelectorAll('#botChkT tbody tr').length === 5 && /over 2 trades the bot ran itself, mostly from exits/.test(t) && /SL after \+0\.90R, backtest/.test(t) && /its alert is not on this device/.test(t) && /Closed outside the bot/.test(t);
+      // By hand: bought 100, SL 90, sold 105, 200 of position, fees 0.3 and 0.1 funding paid = 0.2%: 0.5R - 0.02R. And 1.5% in fees = liquidated.
+      const o = { side: 'long', status: 'closed', price: 101, sl: 90, xp: 0, r: 0.4, why: '' }, tr = { rep: true, px: { entry: 100, exit: 105 }, size: { open: 200 }, fees: 0.3, funding: -0.1 }, a = botRealOf(o, tr);
+      out.real = near(a.g, 0.5) && near(a.cost, 0.2) && near(a.r, 0.48) && !a.est && botEndedOf(o, null, a) === '' && botEndedOf(o, null, botRealOf(o, Object.assign({}, tr, { fees: 3 }))) === 'liq';
+      const z = botGapOf('long', { e: 101, risk: 10, cost: 0.2, r: 0.4 }, { e: 100, risk: 10, cost: 0.1, r: 0.6 }); out.gap = near(z.all, -0.2) && near(z.entry, -100 / 101 / 10) && near(z.fees, -0.01) && near(z.exit, z.all - z.entry - z.fees);
+      // the phase's own Trail SL and a Partial come along, and survive the device's copy
+      const P = botPlayOf(cleanBotOrders({ list: [botOrderOf(raw(p, { rules: { target: 3, step: 0, gap: 0, shift_at: 0, shift_to: 0, hold_days: 0, follow_at: 0.5, follow_gap: 0.5, part_at: 2, part_share: 0.75 } }))] }).list[0]);
+      out.play = P.mv.at === 0.5 && P.mv.gap === 0.5 && P.px.q === 0.75 && P.px.at === 2 && P.tr === null && P.tg.r === 3;
+      out.def = JSON.stringify(botPlayOf({ kind: 'TL', setup: 'trend', rules: 0 }).s.cfg) === JSON.stringify({ sigTgt: '1.5R', sigHold: 'tp', sigEarly: 0.2, sigSl: { mode: 'near', gap: 0.75, pct: 0.75 } });
+      state.ui.botOrders = keep; tBot('sets');
+      return out;
+    });
+    check(ck.n >= 4 && ck.kinds === 'same// diff/exit/ diff/exit/out open// none//' && ['tab', 'exit', 'sums', 'page', 'real', 'gap', 'play', 'def'].every(k => ck[k] === true), 'live trade vs its backtest: ' + JSON.stringify(ck));
     check(vs.names.br > 0 && vs.names.no > 0 && vs.names.other && vs.names.n.same === vs.names.br + vs.names.no && vs.names.n.extra === 2 && vs.names.n.diff === 0, 'the bot\'s own keys find the rebuilt alerts: ' + JSON.stringify(vs.names));
     check(vs.card && vs.html && vs.done >= 2 && vs.missed === vs.btN && vs.after.extra === vs.want.extra && vs.after.same === vs.want.same && vs.after.diff === vs.want.diff && vs.after.missed === vs.want.missed && vs.botN === 1 + vs.want.same + vs.want.diff, 'bot vs backtest: ' + JSON.stringify(vs));
     // v.443 Past trades (lakky, 2026-12-27: "the trades that the strategy would take", not the bot's old real ones).
