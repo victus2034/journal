@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="page-version" content="1.0">
+<title>Period fib (test) · Victus Journal</title>
+<style>
+  :root {
+    --bg: #0b0b0c; --panel: #151517; --panel2: #1c1c1f; --line: #2a2a2e; --text: #f2f2f3;
+    --muted: #9a9aa2; --green: #22c55e; --red: #ef4444; --amber: #f59e0b; --accent: #e5e7eb;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f6f6f7; --panel: #ffffff; --panel2: #f0f0f2; --line: #dcdce0; --text: #111113;
+      --muted: #5f5f68; --green: #15803d; --red: #b91c1c; --amber: #b45309; --accent: #111113; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: inherit; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 20px 60px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 6px; }
+  h1 { font-size: 26px; margin: 0; }
+  .tag { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+  .panel h2 { font-size: 15px; margin: 0 0 12px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row > .lbl { width: 92px; color: var(--muted); font-weight: 600; }
+  .pill { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 10px;
+    padding: 6px 12px; cursor: pointer; font: inherit; }
+  .pill.on { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+  .pill:disabled { opacity: .35; cursor: not-allowed; }
+  .pill small { color: inherit; opacity: .65; margin-left: 4px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+  .kpi .v { font-size: 24px; font-weight: 700; }
+  .kpi .l { color: var(--muted); font-size: 12px; }
+  .pos { color: var(--green); } .neg { color: var(--red); } .warn { color: var(--amber); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th.l, td.l { text-align: left; }
+  th { color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; }
+  tr.sel td { background: var(--panel2); }
+  tbody tr.click { cursor: pointer; }
+  .scroll { overflow-x: auto; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } .row > .lbl { width: 100%; } }
+  svg { width: 100%; height: 220px; display: block; }
+  .note { color: var(--muted); font-size: 12px; }
+  .status { padding: 10px 12px; border-radius: 10px; background: var(--panel2); margin-bottom: 16px; }
+  .coins { display: flex; flex-wrap: wrap; gap: 6px; }
+  .coins .pill { padding: 3px 9px; font-size: 12px; }
+  .more { margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Period fib</h1><span class="tag">test strategy · separate from Signals</span>
+    <a class="note" href="../">← back to the journal</a>
+  </header>
+  <p class="sub">One fib per period (4h chart = per week, 1d = per month, 1w = per quarter), traded on the break of the 0.66 line.
+    Nothing here alerts or trades: it is a backtest plus a forward test that grows every 4 hours.</p>
+  <div id="status" class="status">Loading…</div>
+
+  <div class="panel" id="controls">
+    <h2>How each trade is played</h2>
+    <div class="row"><span class="lbl">Chart</span><span data-g="tf"></span></div>
+    <div class="row"><span class="lbl">Entry</span><span data-g="mode"></span></div>
+    <div class="row"><span class="lbl">SL</span><span data-g="sl"></span></div>
+    <div class="row"><span class="lbl">Exit at</span><span data-g="tgt"></span></div>
+    <div class="row"><span class="lbl">Trades</span><span data-g="when"></span></div>
+    <div class="row"><span class="lbl">Side</span><span data-g="side"></span></div>
+    <div class="row"><span class="lbl">Costs</span><span data-g="cost"></span></div>
+    <div class="row"><span class="lbl">Coins</span><div style="flex:1"><span data-g="cset"></span><div class="coins more" id="coinchips"></div></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="kpis" id="kpis"></div>
+    <p class="note" id="fwdline" style="margin:12px 0 0"></p>
+  </div>
+
+  <div class="panel">
+    <h2>Net R over time <span class="note">(closed trades, by exit)</span></h2>
+    <svg id="curve" viewBox="0 0 1000 220" preserveAspectRatio="none"></svg>
+  </div>
+
+  <div class="panel">
+    <h2>Every setting on this chart <span class="note">(same coins, dates and costs; tap a row to use it)</span></h2>
+    <div class="scroll"><table id="cmp"></table></div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel"><h2>Open now and waiting for a break</h2><div class="scroll"><table id="open"></table></div>
+      <p class="note">Waiting = the fib is confirmed this period and the 0.66 line has not broken yet.</p></div>
+    <div class="panel"><h2>By coin</h2><div class="scroll"><table id="bycoin"></table></div></div>
+  </div>
+
+  <div class="panel">
+    <h2>Trades <span class="note" id="tcount"></span></h2>
+    <div class="scroll"><table id="trades"></table></div>
+    <button class="pill more" id="moretrades" hidden>Show more</button>
+  </div>
+
+  <p class="note" id="rules"></p>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const SRC = "https://raw.githubusercontent.com/victus2034/victus-indicator-strategy/scanner-runtime-state/period_fib_trades.json";
+  const TOP10 = ["BTCUSD", "ETHUSD", "XRPUSD", "BNBUSD", "SOLUSD", "DOGEUSD", "ADAUSD", "TRXUSD", "LINKUSD", "AVAXUSD"];
+  const SL_NAMES = { box1: "1 box", box2: "2 box", pct075: "0.75%", wick: "Wick", body: "Body" };
+  const KEY = "periodFibSettings.v1";
+  const DEF = { tf: "1w", mode: "touch", sl: "box2", tgt: "2R", when: "all", side: "both", cost: "taker", cset: "all", coins: [] };
+  let S = Object.assign({}, DEF, readSaved());
+  let D = null, shown = 100, sortCmp = { k: "net", d: -1 };
+
+  function readSaved() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } }
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, attrs = {}, text) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const fmtR = (r) => (r > 0 ? "+" : "") + r.toFixed(2) + "R";
+  const cls = (r) => (r > 0 ? "pos" : r < 0 ? "neg" : "");
+  const day = (ts) => ts ? new Date(ts * 1000).toISOString().slice(0, 10) : "";
+  const coinName = (c) => c.replace(/USD$/, "");
+  const px = (x) => x == null ? "" : (Math.abs(x) >= 1000 ? x.toFixed(1) : Math.abs(x) >= 1 ? x.toFixed(3) : x.toPrecision(4));
+
+  function costRate() { return S.cost === "none" ? 0 : (D.cost[S.cost] || 0); }
+
+  // All closed / open trades for one setting, filtered by the current coin, date and side choices.
+  function tradesFor(tf, mode, sl, tgt) {
+    const vi = D.variants.indexOf(`${mode}|${sl}|${tgt}`);
+    const ri = D.variants.indexOf(`${mode}|${sl}|1R`) / 3;
+    if (vi < 0) return [];
+    const rate = costRate(), coins = coinFilter(), out = [];
+    for (const f of D.fibs) {
+      if (f.tf !== tf || !f.v[vi]) continue;
+      if (coins && !coins.has(f.c)) continue;
+      const fwd = f.ok >= D.live_from;
+      if (S.when === "back" && fwd) continue;
+      if (S.when === "fwd" && !fwd) continue;
+      if (S.side !== "both" && f.side !== S.side) continue;
+      const [st, R, ets] = f.v[vi];
+      const risk = f.risk[ri];
+      const costR = risk ? rate / (risk / 100) : 0;
+      const ent = mode === "touch" ? f.t : f.k;
+      out.push({ f, st, R, net: R - costR, risk, ets, ets0: ent ? ent[0] : f.ok, entry: ent ? ent[1] : null, fwd });
+    }
+    return out;
+  }
+  function coinFilter() {
+    if (S.cset === "all") return null;
+    if (S.cset === "top10") return new Set(TOP10);
+    return new Set(S.coins);
+  }
+
+  function stats(ts) {
+    const closed = ts.filter((t) => t.st !== "o").sort((a, b) => (a.ets || 0) - (b.ets || 0));
+    let cum = 0, peak = 0, dd = 0, run = 0, worst = 0, gw = 0, gl = 0, wins = 0;
+    const pts = [];
+    for (const t of closed) {
+      cum += t.net; peak = Math.max(peak, cum); dd = Math.min(dd, cum - peak);
+      if (t.net > 0) { wins++; gw += t.net; run = 0; } else { gl -= t.net; run++; worst = Math.max(worst, run); }
+      pts.push([t.ets || t.ets0, cum]);
+    }
+    const n = closed.length;
+    return { n, net: cum, win: n ? wins / n * 100 : 0, avg: n ? cum / n : 0, pf: gl ? gw / gl : (gw ? Infinity : 0),
+      dd, worst, open: ts.length - n, pts,
+      half: n >= 10 ? [closed.slice(0, n >> 1), closed.slice(n >> 1)].map((h) => h.reduce((s, t) => s + t.net, 0) / h.length) : null };
+  }
+
+  function pills(g, opts) {
+    const box = document.querySelector(`[data-g="${g}"]`);
+    box.textContent = "";
+    for (const [val, label, disabled, count] of opts) {
+      const b = el("button", { class: "pill" + (S[g] === val ? " on" : ""), type: "button" }, label);
+      if (count !== undefined) b.appendChild(el("small", {}, count));
+      if (disabled) b.disabled = true;
+      b.onclick = () => { S[g] = val; fixSl(); shown = 100; save(); render(); };
+      box.appendChild(b);
+    }
+  }
+  function fixSl() { if (S.mode === "touch" && (S.sl === "wick" || S.sl === "body")) S.sl = "box2"; }
+
+  function renderControls() {
+    const per = (tf) => D.tfs[tf] ? `${D.tfs[tf].period}, bounce ${D.tfs[tf].bounce}%` : "";
+    pills("tf", Object.keys(D.tfs).map((tf) => [tf, tf, false, per(tf)]));
+    pills("mode", [["touch", "Touch"], ["close", "Candle close"]]);
+    pills("sl", Object.entries(SL_NAMES).map(([k, v]) => [k, v, S.mode === "touch" && (k === "wick" || k === "body")]));
+    pills("tgt", [["1R", "1R"], ["1.5R", "1.5R"], ["2R", "2R"]]);
+    pills("when", [["all", "All"], ["back", "Backtest"], ["fwd", "Forward test"]]);
+    pills("side", [["both", "Both"], ["BUY", "Buy"], ["SELL", "Sell"]]);
+    pills("cost", [["taker", "Taker " + (D.cost.taker * 100).toFixed(2) + "%"], ["maker", "Maker " + (D.cost.maker * 100).toFixed(2) + "%"], ["none", "None"]]);
+    pills("cset", [["all", "All"], ["top10", "Top 10"], ["pick", "Pick"]]);
+    const chips = $("#coinchips");
+    chips.textContent = "";
+    chips.hidden = S.cset !== "pick";
+    if (S.cset === "pick") {
+      for (const c of D.coins) {
+        const b = el("button", { class: "pill" + (S.coins.includes(c) ? " on" : ""), type: "button" }, coinName(c));
+        b.onclick = () => { S.coins = S.coins.includes(c) ? S.coins.filter((x) => x !== c) : S.coins.concat(c); save(); render(); };
+        chips.appendChild(b);
+      }
+    }
+  }
+
+  function kpi(v, l, c) { const d = el("div", { class: "kpi" }); d.appendChild(el("div", { class: "v " + (c || "") }, v)); d.appendChild(el("div", { class: "l" }, l)); return d; }
+
+  function renderKpis(ts, s) {
+    const k = $("#kpis"); k.textContent = "";
+    k.appendChild(kpi(fmtR(s.net), "Net result (after costs)", cls(s.net)));
+    k.appendChild(kpi(String(s.n), `Closed trades${s.open ? ` · ${s.open} open` : ""}`));
+    k.appendChild(kpi(s.win.toFixed(1) + "%", "Win rate"));
+    k.appendChild(kpi(fmtR(s.avg), s.half ? `Avg trade · halves ${fmtR(s.half[0])} / ${fmtR(s.half[1])}` : "Avg trade", cls(s.avg)));
+    k.appendChild(kpi(s.pf === Infinity ? "∞" : s.pf.toFixed(2), "Profit factor"));
+    k.appendChild(kpi(fmtR(s.dd), "Max drawdown", s.dd < 0 ? "neg" : ""));
+    k.appendChild(kpi(String(s.worst), "Longest losing streak"));
+    const fwd = ts.filter((t) => t.fwd), fs = stats(fwd);
+    $("#fwdline").textContent = `Forward test since ${day(D.live_from)}: ${fs.n} closed, ${fs.open} open, ${fmtR(fs.net)}` +
+      (fs.n ? ` (${fs.win.toFixed(0)}% wins)` : "") + ". Only these trades happened after the rules were fixed; the rest is backtest.";
+  }
+
+  function renderCurve(s) {
+    const svg = $("#curve"); svg.textContent = "";
+    const ns = "http://www.w3.org/2000/svg";
+    if (s.pts.length < 2) return;
+    const xs = s.pts.map((p) => p[0]), ys = s.pts.map((p) => p[1]).concat([0]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const X = (x) => 10 + (x - x0) / (x1 - x0 || 1) * 980, Y = (y) => 210 - (y - y0) / (y1 - y0 || 1) * 200;
+    const zero = document.createElementNS(ns, "line");
+    Object.entries({ x1: 10, x2: 990, y1: Y(0), y2: Y(0), stroke: "currentColor", "stroke-opacity": ".25", "stroke-dasharray": "4 4" }).forEach(([a, b]) => zero.setAttribute(a, b));
+    svg.appendChild(zero);
+    const live = document.createElementNS(ns, "line");
+    if (D.live_from > x0 && D.live_from < x1) {
+      Object.entries({ x1: X(D.live_from), x2: X(D.live_from), y1: 5, y2: 215, stroke: "var(--amber)", "stroke-dasharray": "3 3" }).forEach(([a, b]) => live.setAttribute(a, b));
+      svg.appendChild(live);
+    }
+    const path = document.createElementNS(ns, "polyline");
+    path.setAttribute("points", s.pts.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" "));
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", s.net >= 0 ? "var(--green)" : "var(--red)");
+    path.setAttribute("stroke-width", "2");
+    path.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.appendChild(path);
+  }
+
+  function table(tbl, heads, rows, onRow) {
+    tbl.textContent = "";
+    const thead = el("thead"), tr = el("tr");
+    heads.forEach((h) => { const th = el("th", { class: h.l ? "l" : null }, h.t); if (h.k) th.onclick = () => h.sort(h.k); tr.appendChild(th); });
+    thead.appendChild(tr); tbl.appendChild(thead);
+    const tb = el("tbody");
+    rows.forEach((r) => {
+      const row = el("tr", { class: (r.cls || "") + (onRow ? " click" : "") });
+      r.cells.forEach((c) => { const td = el("td", { class: (c.c || "") + (c.l ? " l" : "") }, c.t); row.appendChild(td); });
+      if (onRow) row.onclick = () => onRow(r);
+      tb.appendChild(row);
+    });
+    tbl.appendChild(tb);
+  }
+
+  function renderCompare() {
+    const rows = [];
+    for (const v of D.variants) {
+      const [mode, sl, tgt] = v.split("|");
+      const s = stats(tradesFor(S.tf, mode, sl, tgt));
+      rows.push({ mode, sl, tgt, s, net: s.net, avg: s.avg, win: s.win, n: s.n, dd: s.dd });
+    }
+    rows.sort((a, b) => (a[sortCmp.k] - b[sortCmp.k]) * sortCmp.d);
+    const sorter = (k) => { sortCmp = { k, d: sortCmp.k === k ? -sortCmp.d : -1 }; renderCompare(); };
+    table($("#cmp"), [
+      { t: "Entry", l: 1 }, { t: "SL", l: 1 }, { t: "Exit", l: 1 }, { t: "Trades", k: "n", sort: sorter },
+      { t: "Win %", k: "win", sort: sorter }, { t: "Avg", k: "avg", sort: sorter }, { t: "Net R", k: "net", sort: sorter },
+      { t: "Max DD", k: "dd", sort: sorter }, { t: "Both halves", l: 0 }],
+      rows.map((r) => ({
+        r, cls: r.mode === S.mode && r.sl === S.sl && r.tgt === S.tgt ? "sel" : "",
+        cells: [{ t: r.mode === "touch" ? "Touch" : "Close", l: 1 }, { t: SL_NAMES[r.sl], l: 1 }, { t: r.tgt, l: 1 },
+          { t: r.n }, { t: r.win.toFixed(1) }, { t: fmtR(r.avg), c: cls(r.avg) }, { t: fmtR(r.net), c: cls(r.net) },
+          { t: fmtR(r.dd) }, { t: r.s.half ? (r.s.half[0] > 0 && r.s.half[1] > 0 ? "✓ holds" : "✗") : "–", c: r.s.half && r.s.half[0] > 0 && r.s.half[1] > 0 ? "pos" : "" }],
+      })),
+      (row) => { S.mode = row.r.mode; S.sl = row.r.sl; S.tgt = row.r.tgt; save(); render(); });
+  }
+
+  function renderOpen(ts) {
+    const rows = [];
+    for (const t of ts.filter((t) => t.st === "o")) {
+      rows.push({ cells: [{ t: coinName(t.f.c), l: 1 }, { t: t.f.side, c: t.f.side === "BUY" ? "pos" : "neg", l: 1 },
+        { t: "open since " + day(t.ets0), l: 1 }, { t: px(t.entry) }, { t: fmtR(t.net), c: cls(t.net) }] });
+    }
+    // fibs of a period still running, confirmed, with no break yet
+    const coins = coinFilter();
+    for (const f of D.fibs) {
+      if (f.tf !== S.tf || f.done || (coins && !coins.has(f.c))) continue;
+      if (S.side !== "both" && f.side !== S.side) continue;
+      const ent = S.mode === "touch" ? f.t : f.k;
+      if (ent) continue;
+      rows.push({ cells: [{ t: coinName(f.c), l: 1 }, { t: f.side, c: f.side === "BUY" ? "pos" : "neg", l: 1 },
+        { t: `waiting: ${f.side === "BUY" ? "above" : "below"} ${px(f.line)}`, l: 1 }, { t: px(f.line) }, { t: "" }] });
+    }
+    table($("#open"), [{ t: "Coin", l: 1 }, { t: "Side", l: 1 }, { t: "State", l: 1 }, { t: "Entry" }, { t: "Now" }], rows);
+    if (!rows.length) $("#open").appendChild(el("caption", { class: "note" }, "Nothing open or waiting on this chart right now."));
+  }
+
+  function renderByCoin(ts) {
+    const by = {};
+    for (const t of ts) (by[t.f.c] = by[t.f.c] || []).push(t);
+    const rows = Object.entries(by).map(([c, list]) => ({ c, s: stats(list) })).sort((a, b) => b.s.net - a.s.net);
+    table($("#bycoin"), [{ t: "Coin", l: 1 }, { t: "Trades" }, { t: "Win %" }, { t: "Net R" }],
+      rows.map((r) => ({ cells: [{ t: coinName(r.c), l: 1 }, { t: r.s.n }, { t: r.s.win.toFixed(0) }, { t: fmtR(r.s.net), c: cls(r.s.net) }] })));
+  }
+
+  function renderTrades(ts) {
+    const list = ts.slice().sort((a, b) => b.ets0 - a.ets0);
+    const why = { x: "SL / target", t: "period end", o: "open" };
+    $("#tcount").textContent = `(${list.length}, newest first)`;
+    table($("#trades"), [{ t: "Period", l: 1 }, { t: "Coin", l: 1 }, { t: "Side", l: 1 }, { t: "Entry date", l: 1 }, { t: "Entry" },
+      { t: "Fib", l: 1 }, { t: "SL %" }, { t: "Exit", l: 1 }, { t: "Net R" }, { t: "", l: 1 }],
+      list.slice(0, shown).map((t) => ({ cells: [
+        { t: t.f.p, l: 1 }, { t: coinName(t.f.c), l: 1 }, { t: t.f.side, c: t.f.side === "BUY" ? "pos" : "neg", l: 1 },
+        { t: day(t.ets0), l: 1 }, { t: px(t.entry) }, { t: `${px(t.f.s)} → ${px(t.f.e)}`, l: 1 },
+        { t: t.risk ? t.risk.toFixed(2) : "" }, { t: why[t.st] + (t.ets ? " " + day(t.ets) : ""), l: 1 },
+        { t: fmtR(t.net), c: cls(t.net) }, { t: t.fwd ? "forward" : "", c: "warn", l: 1 }] })));
+    const more = $("#moretrades");
+    more.hidden = list.length <= shown;
+    more.onclick = () => { shown += 200; renderTrades(ts); };
+  }
+
+  function render() {
+    if (!D) return;
+    fixSl();
+    renderControls();
+    const ts = tradesFor(S.tf, S.mode, S.sl, S.tgt);
+    const s = stats(ts);
+    renderKpis(ts, s); renderCurve(s); renderCompare(); renderOpen(ts); renderByCoin(ts); renderTrades(ts);
+  }
+
+  function load(data, where) {
+    if (!data || !Array.isArray(data.fibs) || !Array.isArray(data.variants)) throw new Error("not a period fib file");
+    D = data;
+    if (!D.tfs[S.tf]) S.tf = Object.keys(D.tfs)[0];
+    const age = (Date.now() / 1000 - D.generated) / 3600;
+    const st = $("#status");
+    st.textContent = `Rebuilt ${new Date(D.generated * 1000).toLocaleString()} (${age < 1 ? "under an hour" : Math.round(age) + " h"} ago) from ${where}` +
+      ` · ${D.fibs.length} fibs · rules v${D.rules}` + (D.errors && D.errors.length ? ` · ${D.errors.length} coins failed last run` : "");
+    st.className = "status" + (age > 12 ? " warn" : "");
+    $("#rules").textContent = "Rules: the v12.16 trend-change fib per period; break of the 0.66 line; only candles after the confirming bounce " +
+      "(bounce % per chart above) can trade; one trade per fib; SL and target in one candle = SL; a trade still open at its period's end " +
+      "closes at that close. Net R subtracts the chosen cost on every trade. Candles: Bitunix. Backtest = fibs confirmed before " + day(D.live_from) + ".";
+    render();
+  }
+
+  // ?src=<url> reads another copy of the file (testing); #file lets a local file be dropped in.
+  const q = new URLSearchParams(location.search);
+  const src = q.get("src") || SRC;
+  fetch(src + (src.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" })
+    .then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then((d) => load(d, src === SRC ? "the scanner" : src))
+    .catch((e) => {
+      $("#status").textContent = "Could not load the period fib file yet (" + e.message + "). It appears after the scanner's first run.";
+      $("#status").className = "status warn";
+    });
+  window.periodFib = { load, state: () => S };
+})();
+</script>
+</body>
+</html>
