@@ -12521,6 +12521,19 @@ async function lpTrailRun() {
     check(vx.n === 64 && vx.dif > 20 && vx.base[0] === 'Same as rules (2R)', 'TP and trail: ' + JSON.stringify(vx));
     check(vs.n === 5 + (2 + 3 + 4 + 5 + 6) + 5 * 4 && vs.time === 10 && vs.dif > 10, 'Trail SL: ' + JSON.stringify(vs));
     check(vv.dif > 1 && va.dif > 5 && vv.n === 4 && /^Only your BTC volatility row \(skip over 1\.5x\)/.test(vv.base[0]) && va.n === 10 && va.base[0] === 'No ADX filter in the phase', 'BTC volatility / ADX: ' + JSON.stringify([vv, va]));
+    // Exit at on Scanner: an alert the scanner called unfilled counts under the phase's own target (its walk decides), so its prices are
+    // read too. Until v12.39 they were not: the totals hung on which pages had read them before.
+    const late = await page.evaluate(async () => {
+      const was = [state.ui.sigTgt, tgtOne, tgtReady]; state.ui.sigTgt = ''; tgtReady = true;
+      const g0 = sigView.pairs.find(p => !tgtWhy(p.signal) && p.signal.market !== 'NSE').signal;
+      const g = Object.assign({}, g0, { id: 'late1', key: 'late|1', price: g0.price * 0.9, stop: g0.stop * 0.9, filled: false, outcome: '', resultR: null, hasReportR: true }), pr = { signal: g, trade: null }, read = [];
+      tgtOne = async x => { read.push(x.id); return { none: 1, v: TGT_WALK_V }; };
+      const r = { base: withOutcomeCache(() => inSigScope(() => !!tgtBase(pr))) };
+      try { await inSigScope(() => tgtLoad([pr])); r.plain = read.slice(); await inSigScope(() => tgtLoad([pr], false, true)); await new Promise(f => setTimeout(f, 300)); r.late = read.slice(); }
+      finally { state.ui.sigTgt = was[0]; tgtOne = was[1]; tgtReady = was[2]; }
+      return r;
+    });
+    check(late.base === false && !late.plain.length && late.late.join() === 'late1', 'alerts the scanner called unfilled are read for a phase target: ' + JSON.stringify(late));
     // off, a view still tries them; a tap turns the phase on
     await put({ on: false, keep: ['spbr'] }); await view('sl'); const off = await page.evaluate(() => { const r = LP_TRY.sl.rows[3]; if (sigLpOpt().on) return 'on'; document.querySelector('#sigLpTry_sl tr[data-siglptry]').click(); return sigLpOpt().on && sigLpOpt().sl && r ? '' : JSON.stringify(sigLpOpt()); }); check(!off, 'from Off: ' + off);
     // 5) Best mixes in all four Best by orders (win rate and max drawdown since v.370): one pair worked out by hand (each type mix with
