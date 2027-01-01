@@ -280,6 +280,10 @@ Typed values are checked before they are saved, and the same rules run on anythi
 - **Export**: Settings → Backup can download trades as CSV.
 - **Backup file**: Settings → Backup downloads the journal as JSON (no keys, no sync token) and restores it: trades, goals, setups (the playbook, since v.206), money in / out, reviews and broker reports. A file that isn't JSON or isn't a journal changes nothing.
 
+## Period fib page (test strategy)
+
+`period-fib/index.html` (served at `/journal/period-fib/`) is a page of its own, kept apart from `index.html` on purpose (lakky, 2027-01-01: "I don't want to disturb current setup"). It reads `period_fib_trades.json` from the scanner's `scanner-runtime-state` branch, written every 4 hours by `period_fib_forward.py` (`period_fib.yml` in the scanner repo): one v12.16 trend-change fib per week (4h chart), month (1d) or quarter (1w), traded on the break of its 0.66 line, in 24 ways (touch / close entry, 1 box / 2 box / 0.75% / wick / body SL, 1R / 1.5R / 2R). Fibs confirmed from 1 Jan 2027 are the forward test; earlier ones are the backtest. Filters: chart, entry, SL, exit, backtest / forward, side, costs, coins. It shares nothing with the journal (its own `localStorage` key `periodFibSettings.v1`, no sync) and sends nothing anywhere. `?src=<url>` reads another copy of the file. Changing it needs no app-version bump: `index.html` is untouched.
+
 ## Updating
 
 Replace `index.html` and bump `<meta name="app-version">` near the top, so the version pill in the header shows which build each device is on. Add an entry for the new version at the top of `CHANGELOG` (same version, a short title, the date, 1-3 bullets; which number to raise is in `AGENTS.md`); the smoke test fails if the newest entry doesn't match the meta version.
