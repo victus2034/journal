@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.40">
+  <meta name="app-version" content="12.41">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1700,6 +1700,7 @@
     .sig-panel .sig-ctl button:not(.border):hover:not(:disabled){border-color:var(--dim)!important;color:var(--txt)!important}
     .sig-panel .sig-ctl button.border:not([data-siglp]){font-weight:600!important}
     .sig-panel .sig-ctl button.border.bg-terminal-card{background:color-mix(in srgb,var(--acc) 10%,var(--surface))!important;border-color:var(--acc)!important;color:var(--acc)!important}
+    .sig-panel .sig-ctl button.sig-tapped{background:color-mix(in srgb,var(--acc) 22%,var(--surface))!important;border-color:var(--acc)!important;color:var(--acc)!important}
     .sig-panel .sig-ctl button>span{margin-left:0!important;font-size:11px!important;font-weight:500}
     .sig-panel .sig-ctl :is(select,input){height:var(--fh)!important;border-radius:8px!important;border:1px solid var(--line2)!important;background-color:var(--surface)!important;font-size:12px!important;padding-top:0!important;padding-bottom:0!important}
     .sig-panel .sig-ctl select{padding-left:10px!important}
@@ -6481,6 +6482,20 @@
     // An alert's price in the table: 4 decimals at most, no trailing zeros (64699.8, not 64699.8000).
     function sigPx(v) { const x = +v; return isFinite(x) ? x.toFixed(4).replace(/\.?0+$/, '') : '—'; }
     function renderSignalsTable() { const t0 = performance.now(); try { return withOutcomeCache(() => inSigScope(renderSignalsNow)); } finally { sigDrawMs = performance.now() - t0; sigDrawnAt = Date.now(); setTimeout(oldKick, 0); } }
+    // With thousands of alerts a filter button's redraw takes a moment and nothing showed the tap until it was over: the button shows
+    // it first, and its own click runs right after that is on the screen (v12.41). Short lists draw at once, as before.
+    const SIG_TAP_MIN = 3000, SIG_TAP_MS = 80;
+    document.addEventListener("click", ev => {
+      if (!ev.isTrusted || sigDrawMs < SIG_TAP_MS || !sigView || !(sigView.pairs.length >= SIG_TAP_MIN)) return;
+      const b = ev.target && ev.target.closest && ev.target.closest("#view-signals .sig-row button");
+      if (!b || b.disabled) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      b.classList.add("sig-tapped");
+      let ran = false;
+      const run = () => { if (ran) return; ran = true; b.classList.remove("sig-tapped"); b.click(); };
+      requestAnimationFrame(() => setTimeout(run, 0));
+      setTimeout(run, 100);   // a hidden page paints no frame
+    }, true);
     function sigRedrawDue(last) { return Date.now() - Math.max(last, sigDrawnAt) > Math.max(1500, Math.min(6000, sigDrawMs * 8)); }
     // One per-alert filter on the view (pairs) and on the same view before Coins (pre), v.420. ok: the verdicts already read for
     // pairs, in its order; an alert that is in both lists (the same pair, in the same order) is asked once, not twice.
@@ -13263,8 +13278,10 @@
       slcQ.push(...todo);
       slcBusy = true; slcProg = { done: 0, total: slcQ.length };
       let drawn = Date.now();
-      const gate = readGate(), ahead = readAhead(gate, slcQ, g => g, true), worker = async () => {
+      const gate = readGate(), ahead = readAhead(gate, slcQ, g => g, true), breath = readBreath(), worker = async () => {
         while (slcQ.length) {
+          if (breath()) await bsBreathe();
+          if (!slcQ.length) break;
           ahead();
           if (navigator.onLine === false) { slcQ.forEach(x => { slcTried[slcKey(x)] = 2; delete slcQIn[slcKey(x)]; }); slcFail += slcQ.length; slcQ.length = 0; break; }
           const g = slcQ.shift(), k = slcKey(g);
@@ -13275,10 +13292,10 @@
           slcTried[k] = 1;
           try { const st = await slcOne(g); if (st.none === "no NSE candles" || st.none === "no CoinDCX candles yet") slcLive[k] = st; else tgtCache()[k] = st; gate.ok(src); } catch (e) { slcFail++; gate.bad(src); }
           slcTried[k] = 2; slcProg.done++;
-          if (sigRedrawDue(drawn)) { drawn = Date.now(); tgtSave(); renderSignalsTable(); }
+          if (sigRedrawDue(drawn)) { drawn = Date.now(); tgtSaveSoon(); renderSignalsTable(); }
         }
       };
-      try { await Promise.all([1, 2, 3, 4].map(worker)); } finally { slcBusy = false; slcProg = null; tgtSave(); renderSignalsTable(); }
+      try { await Promise.all([1, 2, 3, 4].map(worker)); } finally { slcBusy = false; slcProg = null; tgtSaveSoon(); renderSignalsTable(); }
     }
     // The alerts whose candles a view still needs: its own, and every one the SL grid wants.
     function slcWant(pairs) {
@@ -13744,6 +13761,16 @@
       if (!tgtIdb || !sigIdbOk) { tgtLocal(json); return; }
       idbPut(TGT_KEY, json).then(() => { try { localStorage.removeItem(TGT_KEY); } catch (e) {} }, () => { tgtIdb = false; tgtLocal(json); });
     }
+    // After a read: a big store is one value of tens of MB, and writing it in the same breath as the redraw held the page. It goes out a
+    // moment later, once, when the page is quiet (v12.41). Left before that: only reads that are made again from the kept candles.
+    let tgtSoon = 0;
+    function tgtSaveSoon() {
+      if (Object.keys(tgtCache()).length < 5000) return tgtSave();
+      if (tgtSoon) return;
+      const go = () => { tgtSoon = 0; tgtSave(); };
+      tgtSoon = setTimeout(() => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 5000 }); else go(); }, 1500);
+    }
+    document.addEventListener("visibilitychange", () => { if (document.hidden && tgtSoon) { clearTimeout(tgtSoon); tgtSoon = 0; tgtSave(); } });
     // A "Till TP / SL" walk kept before Trail TP stopped at the biggest target (no tr):
     // read again, so it is left out until then.
     function tgtPath(sig, hold) {
@@ -14038,6 +14065,14 @@
       }
       return out.filter(k => k.time + size <= until);
     }
+    // A month's 15m rows as 1h / 4h candles, packed the same way: built once a file (v12.41).
+    const dcxBuiltOf = new WeakMap();
+    function dcxBuilt(d, m) {
+      let by = dcxBuiltOf.get(d);
+      if (!by) dcxBuiltOf.set(d, by = {});
+      if (!by[m]) { const ks = dcxBuild(d, m, Infinity), p = by[m] = new Float64Array(ks.length * 5); ks.forEach((k, i) => { p[i * 5] = k.time; p[i * 5 + 1] = k.open; p[i * 5 + 2] = k.high; p[i * 5 + 3] = k.low; p[i * 5 + 4] = k.close; }); }
+      return by[m];
+    }
     // Candles of sym / res from start to end (s, both included), like Delta's answer (oldest first);
     // null when CoinDCX can't serve them (coin not on the branch, 1m / 5m): read Delta then.
     async function dcxRows(sym, res, start, end) {
@@ -14047,21 +14082,25 @@
       if (!c || !m) return null;
       // Like Delta: the candle start falls in counts too (paged reads from an unaligned start lost one a page).
       const from = Math.floor(start / (m * 60)) * m * 60;
-      const pick = d => { const out = []; for (let i = 0; i < d.length; i += 5) if (d[i] >= from && d[i] <= end) out.push({ time: d[i], open: d[i + 1], high: d[i + 2], low: d[i + 3], close: d[i + 4] }); return out; };
+      const pick = d => { const out = []; for (let i = dcxLo(d, from); i < d.length && d[i] <= end; i += 5) out.push({ time: d[i], open: d[i + 1], high: d[i + 2], low: d[i + 3], close: d[i + 4] }); return out; };
       if (m === 1440) { const d = await dcxFile(c.base + ".1d.json"); return d ? pick(d) : []; }
       // The months the window touches (from the bucket start, so a 4h candle gets all its 15m).
       const months = [];
       for (let t = Date.UTC(new Date(from * 1000).getUTCFullYear(), new Date(from * 1000).getUTCMonth(), 1) / 1000; t <= end; t = Date.UTC(new Date(t * 1000).getUTCFullYear(), new Date(t * 1000).getUTCMonth() + 1, 1) / 1000)
         months.push(c.base + ".15m." + new Date(t * 1000).toISOString().slice(0, 7) + ".json");
       // Only the rows inside the window (each file is oldest first, dcxDecode): a walk needs a few days of a month.
-      const lo = (d, t) => { let a = 0, b = d.length / 5; while (a < b) { const m = (a + b) >> 1; if (d[m * 5] < t) a = m + 1; else b = m; } return a * 5; };
-      const ds = (await Promise.all(months.map(dcxFile))).filter(Boolean).map(d => d.subarray(lo(d, from), lo(d, end + m * 60 + 1)));
+      const files = (await Promise.all(months.map(dcxFile))).filter(Boolean);
+      // 1h / 4h: a month's candles are built once (a candle never runs over a month's end) and kept as long as its file is.
+      if (m !== 15) {
+        const out = [], by = Math.min(end, c.last + 900 - m * 60);
+        files.forEach(d => { const k = dcxBuilt(d, m); for (let i = dcxLo(k, from); i < k.length && k[i] <= by; i += 5) out.push({ time: k[i], open: k[i + 1], high: k[i + 2], low: k[i + 3], close: k[i + 4] }); });
+        return out;
+      }
+      const ds = files.map(d => d.subarray(dcxLo(d, from), dcxLo(d, end + 1)));
       let n = 0; ds.forEach(d => { n += d.length; });
       const all = new Float64Array(n); let at = 0;
       ds.forEach(d => { all.set(d, at); at += d.length; });
-      if (m === 15) return pick(all);
-      const win = []; for (let i = 0; i < all.length; i += 5) if (all[i] >= from && all[i] <= end + m * 60) for (let x = 0; x < 5; x++) win.push(all[i + x]);
-      return dcxBuild(win, m, c.last + 900).filter(k => k.time >= from && k.time <= end);
+      return pick(all);
     }
     // Delta's candle answer ({ success, result }) for sym / res, from the CoinDCX branch when it has them.
     async function candleJson(sym, res, start, end) {
@@ -14273,8 +14312,10 @@
       tgtQ.push(...fresh);
       tgtBusy = true; tgtProg = { done: 0, total: tgtQ.length };
       let drawn = Date.now(), saved = Date.now();
-      const gate = readGate(), ahead = readAhead(gate, tgtQ, it => it.g), worker = async () => {
+      const gate = readGate(), ahead = readAhead(gate, tgtQ, it => it.g), breath = readBreath(), worker = async () => {
         while (tgtQ.length) {
+          if (breath()) await bsBreathe();
+          if (!tgtQ.length) break;
           ahead();
           // The connection dropped mid-read: stop instead of firing thousands of reads that all fail (a source that is down: readGate). The rest stays unread for Retry.
           if (navigator.onLine === false) { tgtQ.forEach(x => { tgtTried[x.k] = 2; delete tgtQIn[x.k]; }); tgtFail += tgtQ.length; tgtQ.length = 0; break; }
@@ -14300,22 +14341,28 @@
           } catch (e) { tgtFail++; gate.bad(src); }
           tgtTried[k] = 2; tgtProg.done++;
           // Redrawn every 1.5 s; written to the device every 10 s (the whole store is one value).
-          if (sigRedrawDue(drawn)) { drawn = Date.now(); if (Date.now() - saved > 10000) { saved = Date.now(); tgtSave(); } renderSignalsTable(); }
+          if (sigRedrawDue(drawn)) { drawn = Date.now(); if (Date.now() - saved > 10000) { saved = Date.now(); tgtSaveSoon(); } renderSignalsTable(); }
         }
       };
       // SL candles still coming in: their read draws the tab, and each draw asks for the walks they opened up. A draw at the
       // end of every such batch took more time than the reads (Market's other rows, 6,000 fib alerts: 17 draws of a second).
-      try { await Promise.all([1, 2, 3, 4].map(worker)); } finally { tgtBusy = false; tgtProg = null; tgtSave(); if (!slcBusy || sigRedrawDue(0)) renderSignalsTable(); }
+      try { await Promise.all([1, 2, 3, 4].map(worker)); } finally { tgtBusy = false; tgtProg = null; tgtSaveSoon(); if (!slcBusy || sigRedrawDue(0)) renderSignalsTable(); }
     }
+    // With the candles here already a walk waits for nothing, and thousands of them one after the other left no moment for a tap: one every 30 ms (v12.41).
+    function readBreath() { let t = performance.now(); return () => { const n = performance.now(); if (n - t < 30) return false; t = n; return true; }; }
     // The candle files of the walks next in line are fetched ahead, READ_AHEAD at a time (v.455). An Indian stock has its two files, a
     // coin one a month, and four walks at a time stood waiting for them: four fifths of a first read was spent waiting. The file is kept
     // where the walk looks for it, so none is fetched twice; one that fails is left to the walk, which counts it.
     const READ_AHEAD = 12;
     function readAhead(gate, Q, sigOf, sl) {
-      const asked = new Set(); let n = 0, off = false;
+      const asked = new Set(); let n = 0, off = false, seen = -1, head = null;
       const go = () => {
-        if (off || !syncReady() || navigator.onLine === false) return;
-        for (let i = 0; i < Q.length && i < 1500 && n < READ_AHEAD; i++) {
+        if (off || n >= READ_AHEAD || !syncReady() || navigator.onLine === false) return;
+        // Every alert read asks here, and the 1,500 next in line were looked through each time: with 18,000 alerts that alone froze the page for
+        // 6 s in all (v12.41). Once all of those were asked for, the line is looked at again after 300 more, or when others come first.
+        if (seen >= Q.length && seen - Q.length < 300 && head === Q[Q.length - 1]) return;
+        let i = 0;
+        for (; i < Q.length && i < 1500 && n < READ_AHEAD; i++) {
           // sl: the candles behind an SL, daily ones for 1D and up; a walk always reads 15m.
           const g = sigOf(Q[i]), nse = isNseSig(g), ms = tgtAlertMs(g), day = sl && tfMinutes(g.timeframe) % 1440 === 0;
           const k = String(g.symbol) + (nse || !isFinite(ms) ? "" : day ? "|1d" : "|15m." + new Date(ms).toISOString().slice(0, 7));
@@ -14330,6 +14377,8 @@
           const end = () => { n--; go(); };
           p.then(end, () => { off = true; n--; });
         }
+        // head: a longer line, or one with another end, is looked at afresh.
+        if (n < READ_AHEAD) { seen = Q.length; head = Q[Q.length - 1]; } else seen = -1;
       };
       return go;
     }
@@ -19256,7 +19305,7 @@
     const BS_RULE_CELLS = 4.5e6;         // between those, up to this many results in all (300 sets of 15,000 alerts)
     const BS_SET_CELLS = 1e7;            // sets of alerts (bsSet) kept during a search: up to this many places in all, 40 MB (v.380)
     const BS_VIEWS = 15000;              // views (bsView) kept: a long search made over 50,000
-    const BS_PLAYED = [12, 80, 5e5];   // SL / Early entry / Hold sets whose alerts and walks are kept: the fewest, the most, up to this many in all (about 1 MB for 1,000 alerts; v.465)
+    const BS_PLAYED_MB = 600;   // SL / Early entry / Hold sets whose alerts and walks are kept: up to this much in all, over every helper (bsPkRoom)
     const BS_SHARE = 25000;         // Compare every way: scored mixes kept from one of its searches to the next, at most
     const BS_ALL_RULES = 3000;      // Every mix: most sets of rules
     const BS_ALL_SETS = 4000;       // Every mix: most sets of alerts (filters)
@@ -19753,37 +19802,154 @@
       bsWith(c, () => inSigScope(() => withOutcomeCache(() => {
         const hold = sigHold(), tg = sigTgt(), on = !!tg, tiny = state.ui.sigSkipTiny === true;
         // The alert as these rules play it (its SL and Early entry copy) and its price walk are the same for every Exit at, Move SL, Partial
-        // and Trail TP: kept per SL, Early entry and Hold (v.378), so another set of those only reads the walks again.
+        // and Trail TP: kept per SL, Early entry and Hold (v.378), so another set of those only reads the walks again. Kept packed
+        // (bsPk, v12.41), and worked out without the whole copies.
         const P = on && !tiny ? bsPlayed(u, hold) : null, mv = on ? sigStopMove() : null, tr = on ? sigTrail() : null, px = on ? sigPart() : null, nf = sigNoFee();
+        const play = P ? bsPlayer(u, hold) : null;
         for (const i of todo) {
-          let q = P ? P[i] : null;
-          if (!q) {
+          if (P && !P.k[i]) { const g = play(i); if (g) bsPkPut(P, i, g, play.w); }
+          const k = P ? P.k[i] : 0;
+          if (!k) {
             const pr = sigEarlyPairs(sigSlPairs([u.pairs[i]]))[0], g = pr.signal, no = g.slNone || badStop(g) ? 16 : 0;
-            let w = null, ask = null;
+            let ask = null;
             if (on && !tiny) {
               if (g.slWait) ask = { t: "slc", g: g.slFrom };
-              else if (!(g.slNone || tgtWhy(g) || !tgtBase(pr))) {
-                w = tgtPath(g, hold);
-                if (!w) ask = { t: "walk", g, hold };
-              }
+              else if (!(g.slNone || tgtWhy(g) || !tgtBase(pr)) && !tgtPath(g, hold)) ask = { t: "walk", g, hold };
             }
-            if (!w || !(w.none ? !tgtNoData(w) : Array.isArray(w.p) && isFinite(w.ft))) { bsFillOne(e, i, pr, no, ask, tiny, need); continue; }
-            const sp = slPct(g);
-            // Only what the lines below read of the alert: whole copies were over 100 MB a search.
-            q = { g: { key: g.key, market: g.market, side: g.side, entry: signalEntry(g), stop: g.stop, eePct: g.eePct, eeBase: g.eeBase, date: g.date, time: g.time }, w, no, sp, nw: w.none ? NaN : bsNewsGap(w.ft, (isNseSig(g) ? NSE_RES : TGT_RES) * 60000), res: (isNseSig(g) ? NSE_RES : TGT_RES) * 60000 };
-            P[i] = q;
+            bsFillOne(e, i, pr, no, ask, tiny, need); continue;
           }
           // From here the steps of outcomeOf, sigNewsDist, demoTimesOf, sigOutPct and plState on a walk that is read.
-          const w = q.w, o = w.none ? null : tgtScore(q.g, w, tg, nf, mv, tr, px);
-          e.nw[i] = o && o.r != null ? q.nw : NaN;
-          if (!o) { e.x[i] = NaN; e.s[i] = 1 | q.no | (w.none ? 0 : 32); continue; }
-          const p = pctOfR(o.r, q.sp);
-          e.r[i] = o.r; e.p[i] = p != null && isFinite(p) ? p : NaN;
-          if (o.at != null && isFinite(o.at) && o.at >= 0) e.x[i] = w.ft + o.at * 60000 + q.res; else { const t = tgtAlertMs(q.g); e.x[i] = isFinite(t) ? t : -Infinity; }
-          e.s[i] = 3 | q.no;
+          const at = i * BS_PK, r = k & 1 ? NaN : bsPkScore(P, i, tg, nf, mv, tr, px);
+          if (r !== r) { e.nw[i] = NaN; e.x[i] = NaN; e.s[i] = k & 1 ? 1 : 33; continue; }
+          const p = r * P.x[at + 2], t = bsPkAt;
+          e.nw[i] = P.x[at + 1]; e.r[i] = r; e.p[i] = isFinite(p) ? p : NaN;
+          if (t >= 0) e.x[i] = P.x[at] + t * 60000 + (isNseSig(u.pairs[i].signal) ? NSE_RES : TGT_RES) * 60000; else { const t0 = tgtAlertMs(u.pairs[i].signal); e.x[i] = isFinite(t0) ? t0 : -Infinity; }
+          e.s[i] = 3;
         }
+        if (P) bsPkRoom(u, P);
       })));
       return need;
+    }
+    // ---- the played alerts of a search, packed (v12.41, lakky 2027-01-01: "44,000 alerts is a big number") ----
+    // One alert under one SL, Early entry and Hold, and its price walk. As objects 18,000 of them took about 30 MB, so a search of the 4H
+    // alerts kept 13 of the 100-odd sets it goes back to and walked the same trades again and again. Now they are numbers in a few
+    // long lists outside the browser's 4 GB limit for a page. bsPkScore reads a walk as tgtScore does; the smoke test (packedWalkRun) holds the two equal.
+    // k: 0 not here, 1 never filled, else 2 + 4 stopped + 8 over + 16 a sell + 32 an early entry. x, BS_PK numbers an alert: 0 the fill's time, 1 minutes
+    // from news, 2 SL % from the fill, 3 SL % from the alert's entry, 4 how much nearer the stop the fill is (%), 5 the fee in R, 6 stop / entry,
+    // 7 m, 8 e, 9 ta, 10 te, 11 tta of its walk. v and t (from a and b): per point its best, dip and close, and their times,
+    // then the dip's earlier lows; last, the lows of the last dip.
+    const BS_PK = 12;
+    function bsPkNew(n) { return { k: new Uint8Array(n), n: new Uint16Array(n), a: new Uint32Array(n), b: new Uint32Array(n), x: new Float64Array(n * BS_PK), v: new Float64Array(n * 8), t: new Int32Array(n * 8), vn: 0, tn: 0 }; }
+    const bsPkSize = P => P.k.length * 11 + P.x.byteLength + P.v.byteLength + P.t.byteLength;
+    function bsPkPut(P, i, g, w) {
+      const X = P.x, at = i * BS_PK, sp = slPct(g);
+      if (w.none) { P.k[i] = 1; return; }
+      const np = w.p.length, res = (isNseSig(g) ? NSE_RES : TGT_RES) * 60000, early = !!(g.eePct && g.eeBase > 0), e = early ? g.eeBase : g.entry, s = g.side === "short" ? -1 : 1;
+      let nv = np * 3 + w.tts.length / 2, nt = np * 3 + w.tts.length / 2 + 1;
+      for (let j = 0; j < np; j++) { const d = w.pt[j].length / 2 - 1; nv += d; nt += d; }
+      if (P.vn + nv > P.v.length) { const v = new Float64Array(Math.ceil((P.vn + nv) * 1.25)); v.set(P.v.subarray(0, P.vn)); P.v = v; }
+      if (P.tn + nt > P.t.length) { const t = new Int32Array(Math.ceil((P.tn + nt) * 1.25)); t.set(P.t.subarray(0, P.tn)); P.t = t; }
+      const V = P.v, T = P.t; let a = P.a[i] = P.vn, b = P.b[i] = P.tn;
+      for (let j = 0; j < np; j++) {
+        const p = w.p[j], q = w.pt[j];
+        V[a++] = p[0]; V[a++] = p[1]; V[a++] = p.length > 2 ? p[2] : NaN; T[b++] = q[0]; T[b++] = q[1]; T[b++] = q.length / 2 - 1;
+        for (let m = 2; m < q.length; m += 2) { V[a++] = q[m]; T[b++] = q[m + 1]; }
+      }
+      T[b++] = w.tts.length / 2;
+      for (let m = 0; m < w.tts.length; m += 2) { V[a++] = w.tts[m]; T[b++] = w.tts[m + 1]; }
+      P.vn = a; P.tn = b; P.n[i] = np;
+      const num = v => v == null ? NaN : v;
+      X[at] = w.ft; X[at + 1] = bsNewsGap(w.ft, res); X[at + 2] = sp; X[at + 3] = Math.abs(e - g.stop) / Math.abs(e) * 100; X[at + 4] = early ? s * (g.entry - e) / e * 100 : 0; X[at + 5] = sigFeePct(g) / sp; X[at + 6] = g.stop / e;
+      X[at + 7] = w.m; X[at + 8] = w.e; X[at + 9] = num(w.ta); X[at + 10] = w.te; X[at + 11] = num(w.tta);
+      P.k[i] = 2 | (w.sl ? 4 : 0) | (w.done ? 8 : 0) | (s < 0 ? 16 : 0) | (early ? 32 : 0);
+    }
+    // A walk as the lists above can hold it: with its times and lows (one kept by an older build may have none: the tab's way then).
+    const bsPkCan = w => w.none ? !tgtNoData(w) : Array.isArray(w.p) && isFinite(w.ft) && Array.isArray(w.pt) && w.pt.length === w.p.length && w.p.length < 65536 && Array.isArray(w.tts) && Number.isInteger(w.te);
+    // tgtScore's result (r, and the minutes from the fill to the exit in bsPkAt, NaN: not known) for alert i of a packed set; NaN: still open.
+    let bsPkAt = NaN;
+    function bsPkScore(P, i, tg, nf, mv, tr, px) {
+      const X = P.x, at = i * BS_PK, k = P.k[i], risk = X[at + 3], early = (k & 32) !== 0;
+      bsPkAt = NaN;
+      if (!(risk > 0) || !(X[at + 2] > 0)) return NaN;
+      const r = bsPkPlan(P, i, k, X, at, risk, nf || early ? 0 : X[at + 5], tg, mv, tr, px);
+      return early ? (r * risk - X[at + 4]) / (risk + X[at + 4]) - (nf ? 0 : X[at + 5]) : r;
+    }
+    function bsPkPlan(P, i, k, X, at, risk, cost, tg, mv, tr, px) {
+      const eps = 1e-9, tR = tgtROf(tg, risk), useMv = !!(mv && mv.at > 0), useTr = !!(tr && tr.step > 0), np = P.n[i], V = P.v, T = P.t, te = X[at + 10];
+      let l0 = 0, q0 = 0, l1 = 0, q1 = 0, parts = 0, got = 0, left = 1, pi = 0;
+      if (px) {
+        if (px.q > 0 && px.at > 0) { const l = px.unit === "%" ? px.at / risk : px.at; if (useTr || l < tR - eps) { l0 = l; q0 = px.q; parts = 1; } }
+        if (px.beQ > 0 && useMv) { const l = mv.unit === "%" ? mv.at / risk : mv.at; if (l < tR - eps) { if (!parts) { l0 = l; q0 = px.beQ; } else if (l < l0) { l1 = l0; q1 = q0; l0 = l; q0 = px.beQ; } else { l1 = l; q1 = px.beQ; } parts++; } }
+      }
+      const book = f => { while (pi < parts && left > eps && f >= (pi ? l1 : l0) - eps) { const l = pi ? l1 : l0, q = Math.min(pi ? q1 : q0, left); got += q * l; left -= q; pi++; } };
+      let a = P.a[i], b = P.b[i];
+      if (useMv || useTr || parts) {
+        const s = k & 16 ? -1 : 1, mpc = useMv && mv.unit === "%", tpc = useTr && tr.unit === "%";
+        const trig = useMv ? (mpc ? mv.at / risk : mv.at) : Infinity, to = useMv ? (mpc ? mv.to / risk : mv.to) : 0, back = useMv && mv.gap > 0 ? (mpc ? mv.gap / risk : mv.gap) : 0;
+        const step = useTr ? (tpc ? tr.step / risk : tr.step) : 0, gap = useTr ? (tpc ? tr.gap / risk : tr.gap) : 0, moves = trig < tR - eps;
+        const exit = lvl => got + left * (lvl - (1 + s * lvl * risk / 100) * TGT_SLIP_PCT / risk) - cost;
+        // The first of a dip's n earlier lows down to the stop, else the dip's own time.
+        const hit = (va, tb, n, lvl, t) => { for (let j = 0; j < n; j++) if (V[va + j] <= lvl + 1e-9) return T[tb + j]; return t; };
+        let has = false, stop = 0, tgt = tR;
+        for (let j = 0; j < np; j++) {
+          const f = V[a], dip = V[a + 1], c = V[a + 2], n = T[b + 2], had = has, was = stop;
+          if (has && dip <= stop + eps) { bsPkAt = hit(a + 3, b + 3, n, stop, T[b + 1]); return exit(stop); }
+          if (parts) { book(f); if (left <= eps) { bsPkAt = T[b]; return got - cost; } }
+          if (f >= tgt - eps) {
+            if (!useTr) { bsPkAt = T[b]; return got + left * tR - cost; }
+            while (f >= tgt - eps) { const l = Math.max(tR, tgt - gap); if (!has || l > stop + eps) { stop = l; has = true; } tgt += step; }
+          }
+          if (moves && f >= trig - eps) { const l = back ? f - back : to; if (!has || l > stop + eps) { stop = l; has = true; } }
+          if ((has !== had || stop !== was) && c < stop - eps) { bsPkAt = T[b]; return exit(c); }
+          a += 3 + n; b += 3 + n;
+        }
+        if (has) {
+          if (X[at + 9] <= stop + eps) { bsPkAt = hit(a, b + 1, T[b], stop, X[at + 11] === X[at + 11] ? X[at + 11] : te); return exit(stop); }
+          if (!(k & 8)) return NaN;
+          bsPkAt = te; return got + left * (X[at + 8] * 100 / risk) - cost;
+        }
+        a = P.a[i]; b = P.b[i];
+      }
+      if (X[at + 7] >= tR * risk / 100 - 1e-12) {
+        let t = te;
+        for (let j = 0; j < np; j++) { if (V[a] >= tR - eps) { t = T[b]; break; } const n = T[b + 2]; a += 3 + n; b += 3 + n; }
+        bsPkAt = t;
+        if (parts) { book(tR); if (left <= eps) return got - cost; }
+        return got + left * tR - cost;
+      }
+      if (k & 4) { bsPkAt = te; return got + left * (-1 - X[at + 6] * TGT_SLIP_PCT / risk) - cost; }
+      if (!(k & 8)) return NaN;
+      bsPkAt = te; return got + left * (X[at + 8] * 100 / risk) - cost;
+    }
+    // i -> the alert at place i as the settings in force play it (sigWithSl, then sigWithEarly: only the fields a walk and its score read), with its
+    // walk in .w; null: no walk here (no stop, prices not read), so the tab's own way says why.
+    function bsPlayer(u, hold) {
+      const r = sigSlOn(), p = sigEarlyOn(), tp = hold === "tp", candles = !!r && (r.mode === "wick" || r.mode === "body" || r.mode === "near"), sync = syncReady(), mem = tgtCache();
+      const K = u.pk && u.pk.dm === dcxMeta && u.pk.dl === demoLive ? u.pk : (u.pk = { dm: dcxMeta, dl: demoLive, src: u.pairs.map(pr => sigCandleSrc(pr.signal)), late: u.pairs.map(pr => tgtLate(pr.signal)), slc: [] });
+      const play = i => {
+        const g0 = u.pairs[i].signal, src = K.src[i];
+        let stop = g0.stop, entry = signalEntry(g0), eePct, eeBase;
+        if (r) { const sk = candles ? K.slc[i] || (K.slc[i] = slcKey(g0)) : ""; stop = slStopFor(g0, r, sk ? mem[sk] || slcLive[sk] : undefined); if (stop == null) return null; }
+        if (p && entry > 0 && isFinite(entry) && !sigIsBreak(g0)) { eePct = p; eeBase = entry; entry = entry * (1 + (g0.side === "short" ? -1 : 1) * p / 100); }
+        const g = { key: g0.key, symbol: g0.symbol, kind: g0.kind, market: g0.market, side: g0.side, timeframe: g0.timeframe, date: g0.date, time: g0.time, rb: g0.rb, entry, stop, eePct, eeBase };
+        if (tgtWhy(g)) return null;
+        const k = tgtKeyNow(g) + (tp ? "|tp" : "") + (K.late[i] ? "|ab" : "") + (src ? "|dcx" : "");
+        let w = mem[k] || tgtLive[k];
+        if (!w) {
+          if (isNseSig(g)) w = nseWalk(g, hold); else if (src && sync) w = dcxWalk(g, hold);
+          if (!w || w.slow || w.miss) return null;
+          if (BS.prog) BS.prog.reads++;
+        }
+        if (!(!tp || w.none || w.tr) || !bsPkCan(w)) return null;
+        play.w = w; return g;
+      };
+      return play;
+    }
+    // Room for the sets kept: the one used longest ago goes first, past BS_PLAYED_MB in all (over every helper).
+    function bsPkRoom(u, P) {
+      const C = u.pl, most = BS_PLAYED_MB * 1e6 / (BS.many || 1); let all = 0;
+      C.forEach(x => { all += bsPkSize(x); });
+      for (const [k, x] of C) { if (all <= most || C.size <= 4) break; if (x === P) continue; C.delete(k); all -= bsPkSize(x); }
     }
     // One alert's result by the tab's own functions, whatever its state (bsFill's way for one with no walk to read).
     function bsFillOne(e, i, pr, no, ask, tiny, need) {
@@ -19805,13 +19971,12 @@
       e.s[i] = s;
     }
     // The played alerts of one SL, Early entry and Hold on the list u, by place (settings on state.ui); the last ones used are kept
-    // (BS_PLAYED).
+    // (bsPkRoom).
     function bsPlayed(u, hold) {
       const r = sigSlOn(), k = (r ? r.k : "") + "|" + sigEarlyOn() + "|" + hold, C = u.pl || (u.pl = new Map());
       let P = C.get(k);
       if (P) { C.delete(k); C.set(k, P); return P; }
-      C.set(k, P = new Array(u.pairs.length).fill(null));
-      if (C.size > Math.max(BS_PLAYED[0], Math.min(BS_PLAYED[1], BS_PLAYED[2] / (BS.many || 1) / Math.max(1, P.length)))) C.delete(C.keys().next().value);
+      C.set(k, P = bsPkNew(u.pairs.length));
       return P;
     }
     // Settings -> the tab's numbers (sync), from the kept results; null when the exact way is needed.
@@ -31195,6 +31360,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.41', pr: 400, title: 'Faster with 44,000 alerts', date: '2027-01-01', pts: ['Changing SL or Early entry on a big list no longer freezes the page, and a wick or body SL is read about five times faster.', 'Best settings keeps many more played trades in memory, so a search of the 4H alerts walks far fewer of them twice. Same answers, number by number.', 'A tap on a filter of a long list shows at once, before the page is worked out again.'] },
       { v: '12.40', pr: 399, title: 'Period fib alerts in Signals', date: '2027-01-01', pts: ['Signals has a Period fib tab beside Fib and Trendline: the weekly, monthly and quarterly fib break test, with every setting (Exit at, SL, Move SL, Partial, Trail TP, Hold, Fees, Losing phase and the rest).', 'Each fib gives a touch alert and a close alert, in channels of their own. Zone, Fib and Trendline alerts are not changed.'] },
       { v: '12.39', pr: 397, title: 'Losing phase: the same answer on every device', date: '2027-01-01', pts: ['Losing phase > Best mixes and Own TP / trail with Exit at on Scanner left out alerts whose prices no other page had read, so two devices could show different totals. It reads them itself now.', 'iPad: No result, the last button of the Alerts list, was cut off, and Market days > BTC trend had no room for its bars.', 'The weekly check opens every page at iPad size too.'] },
       { v: '12.38', pr: 396, title: 'The old design is gone from the code', date: '2027-01-01', pts: ['The code of the design from before December, still sent with every page, is taken out: the page is 9% smaller. Every page was compared before and after.', 'Turning an iPad, or making a window narrower, draws the page again for the new width.', 'Analysis on a broker account: a tap on a pair changes the page at once, and Report rows on a trade opens that trade in the list.'] },
