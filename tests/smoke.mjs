@@ -9677,6 +9677,14 @@ async function phoneDragRun() {
     await page.setViewportSize({ width: 393, height: 852 }); await page.waitForTimeout(250); const back = await at(); check(back.top[0] === 0 && back.top[1] === 393, 'turned back: ' + JSON.stringify(back));
     const box = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'overflow-x-auto'; d.innerHTML = '<div style="width:900px;height:3000px"></div>'; document.querySelector('main').appendChild(d); d.scrollLeft = 120; scrollTo(0, 150); const o = [d.scrollLeft, Math.round(scrollY)]; d.remove(); return o; });
     check(box[0] === 120 && box[1] === 150, 'a wide table scrolls sideways and the page down: ' + box);
+    // A pinch: never smaller than the screen, zoom in left alone. Nothing may be parked beside the screen (an iPhone counts it as page).
+    const pin = await page.evaluate(async () => {
+      const T = (i, x) => new Touch({ identifier: i, target: document.body, clientX: x, clientY: 300 }), go = (a, b) => { const f = (t, g) => { const e = new TouchEvent(t, { touches: [T(1, 200 - g / 2), T(2, 200 + g / 2)], bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; }; f('touchstart', a); return f('touchmove', b); };
+      const d = document.getElementById('tradeInspectorDrawer'), at = () => { const r = d.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), getComputedStyle(d).visibility].join(); };
+      const shut = at(); d.classList.remove('translate-x-full'); await new Promise(r => setTimeout(r, 400)); const open = at(), clip = getComputedStyle(d).clipPath; d.classList.add('translate-x-full');
+      return { out: go(200, 150), in: go(150, 200), min: /minimum-scale=1\b/.test(document.querySelector('meta[name="viewport"]').content), shut, open, clip };
+    });
+    check(pin.out && !pin.in && pin.min && pin.shut === '0,393,hidden' && pin.open === '0,393,visible' && /^inset\(0(px)?\)$/.test(pin.clip), 'zooming out shrinks the page: ' + JSON.stringify(pin));
   } catch (e) { errs.push('threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
   await ctx.close();
   const label = 'Phone: the page never moves sideways, at 393 and 320px, with a long balance; wide tables still scroll in their box';

@@ -2,9 +2,9 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.43">
+  <meta name="app-version" content="12.44">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -1579,6 +1579,12 @@
     /* A finger moves the page up and down only (v.460, lakky: "screen data is moving right and left", only while dragging).
        Tables and bars that scroll sideways still do, each in its own box. */
     @media (max-width:639.98px),(pointer:coarse){html{overflow-x:hidden;overscroll-behavior-x:none}}
+    /* The shut trade inspector stays inside the screen, clipped away: parked beside it, it made the page twice as wide to an
+       iPhone, which then let a pinch shrink the page into a corner (v12.44). It still comes in from the right. */
+    @media (max-width:639.98px),(pointer:coarse){
+      #tradeInspectorDrawer{clip-path:inset(0);transition:clip-path .2s ease-in-out,visibility .2s}
+      #tradeInspectorDrawer.translate-x-full{transform:none;clip-path:inset(0 0 0 100%);visibility:hidden;pointer-events:none}
+    }
     @media (max-width:639.98px){
       main{overflow-x:clip}
       /* A title keeps its line; a long note goes under it instead of squeezing it. */
@@ -16893,6 +16899,18 @@
       document.body.appendChild(t);
     }, true);
     // Scrolling closes it (not the scroll that brought the mark into view as it was tapped).
+    // A pinch never makes the page smaller than the screen (v12.44). The first move of two fingers decides: closing at the
+    // normal size is stopped, opening (zoom in) and closing again after a zoom in are left to the phone.
+    (() => {
+      let d0 = 0, held = false;
+      const gap = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      document.addEventListener('touchstart', e => { held = false; d0 = e.touches.length === 2 ? gap(e) : 0; }, { passive: true });
+      document.addEventListener('touchmove', e => {
+        if (e.touches.length !== 2 || !d0) return;
+        if (!held) held = gap(e) < d0 && (!window.visualViewport || visualViewport.scale <= 1.01);
+        if (held && e.cancelable) e.preventDefault();
+      }, { passive: false });
+    })();
     window.addEventListener('scroll', () => { const t = document.getElementById('luckTip'); if (t && Date.now() - t.dataset.at > 400) t.remove(); }, { passive: true });
     // "How sure is this?": sample size, the likely range of the average and win rate,
     // first half vs second half, months and weeks in profit, time in trade, open trades.
@@ -31383,6 +31401,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.44', pr: 403, title: 'iPhone: the page no longer shrinks', date: '2027-01-01', pts: ['Pinching to zoom out no longer shrinks the page into a corner with black around it. Zooming in still works.'] },
       { v: '12.43', pr: 402, title: 'Best settings: 3 cores on big lists', date: '2027-01-01', pts: ['A search of up to 60,000 alerts can use 3 processor cores. Until now a list over 12,000 was held to 2.', 'While a search runs, it says on how many cores, and Set up shows the cores setting too.', 'After a search the browser cut off it uses fewer cores for a day, not for good.'] },
       { v: '12.42', pr: 401, title: 'Best settings: back on 2 cores', date: '2027-01-01', pts: ['A search the browser had cut off once left Best settings on 1 processor core for good. It goes back to the normal number, once; your pick under Options > Processor cores still counts after that.', 'Each core is a little faster too. Same answers.'] },
       { v: '12.41', pr: 400, title: 'Faster with 44,000 alerts', date: '2027-01-01', pts: ['Changing SL or Early entry on a big list no longer freezes the page, and a wick or body SL is read about five times faster.', 'Best settings keeps many more played trades in memory, so a search of the 4H alerts walks far fewer of them twice. Same answers, number by number.', 'A tap on a filter of a long list shows at once, before the page is worked out again.'] },
