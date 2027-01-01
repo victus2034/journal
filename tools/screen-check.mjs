@@ -100,7 +100,7 @@ function look(odd) {
     if (ratio(rgb(s.color), b) < 3) put('list', name + ': its options cannot be read');
   }
   for (const q of document.querySelectorAll('button,a[href],select,input')) {
-    if (q.type === 'hidden' || !q.checkVisibility() || !q.getBoundingClientRect().width) continue;
+    if (q.type === 'hidden' || !q.checkVisibility({ visibilityProperty: true }) || !q.getBoundingClientRect().width) continue;
     if (!(q.innerText || q.getAttribute('aria-label') || q.getAttribute('aria-labelledby') || q.title || (q.labels && q.labels[0] && q.labels[0].innerText) || q.placeholder || '').trim()) put('name', beside(q));
   }
   return out;
