@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.47">
+  <meta name="app-version" content="12.48">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -3604,6 +3604,8 @@
       <section data-setsec="bot" class="space-y-4 hidden">
         <!-- The live auto trade bot: what it trades with now, and your settings for it (v.233). -->
         <div id="botSetCard" data-setcard="bot" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs"></div>
+        <!-- A second CoinDCX account the bot trades on its own strategy (v12.48): apart from everything else here. -->
+        <div id="ac2Card" data-setcard="acct2" class="bg-terminal-card border border-terminal-border rounded-xl p-4 space-y-3 font-mono text-xs"></div>
       </section>
 
       <section data-setsec="connect" class="space-y-4 hidden">
@@ -8521,7 +8523,7 @@
     // The new look has one card open at a time, its button on top in its section's group (v.367). g: its place in SET_SECS; c: the
     // card, where the key is not its name (the bot's own card is long: what it does now, its strategies, its account's limits).
     const SET_VIEWS = [{ k: 'books', g: 0, l: 'Trading books' }, { k: 'types', g: 0, l: 'Alert types' }, { k: 'play', g: 0, l: 'Setup playbook' }, { k: 'day', g: 0, l: 'Trading day' },
-      { k: 'botnow', g: 1, l: 'The bot now', c: 'bot' }, { k: 'strats', g: 1, l: 'Strategies', c: 'bot' }, { k: 'acct', g: 1, l: 'Risk and limits', c: 'bot' },
+      { k: 'botnow', g: 1, l: 'The bot now', c: 'bot' }, { k: 'strats', g: 1, l: 'Strategies', c: 'bot' }, { k: 'acct', g: 1, l: 'Risk and limits', c: 'bot' }, { k: 'acct2', g: 1, l: 'Second account' },
       { k: 'sync', g: 2, l: 'GitHub sync' }, { k: 'users', g: 2, l: 'Users' }, { k: 'delta', g: 2, l: 'Delta' }, { k: 'cdx', g: 2, l: 'CoinDCX' }, { k: 'ai', g: 2, l: 'AI review' }, { k: 'push', g: 2, l: 'Phone alerts' }, { k: 'check', g: 2, l: 'Number check' }, { k: 'files', g: 2, l: 'Report files' }, { k: 'backup', g: 3, l: 'Save and restore' }, { k: 'about', g: 4, l: 'About me' }];
     function setShow() {
       const v = document.getElementById('view-data'), was = document.getElementById('plSet'); if (!v) return;
@@ -8531,6 +8533,7 @@
       host.innerHTML = vwBar(SET_SECS.map(x => x.label), SET_VIEWS, at.k, "setView('$')", 'data-setview');
       v.querySelectorAll('[data-setcard]').forEach(c => c.classList.toggle('sv-on', c.dataset.setcard === (at.c || at.k)));
       document.getElementById('botSetCard').dataset.bsv = at.k;
+      if (at.k === 'acct2') { renderAc2(); ac2Kick(); }
     }
     function setView(k) {
       const x = SET_VIEWS.find(y => y.k === k); if (!x) return;
@@ -31040,6 +31043,181 @@
         + '</div>';
       host.innerHTML = h; watchStatRows(host);
     }
+    /* =================== SECOND COINDCX ACCOUNT (v12.48) =================== */
+    // lakky, 2027-01-02: "i have another account of my friend ... i want bot to trade on that account with another strategy".
+    // A second run of the same bot on the same server (trading-journal coindcx-live.yml) with its own key (GitHub secrets
+    // COINDCX_API_KEY_2 / COINDCX_API_SECRET_2), settings file and state file. Everything about it lives on this page and is read
+    // fresh: nothing goes into state.trades, a book, the wallet, the goals, Analysis or the Auto trade tab. It trades only
+    // while the file says "on": true (coindcx_live.account_off). Money is kept in USDT, like the bot's other settings.
+    const AC2_SET = "bot_settings_2.json", AC2_STATE = "coindcx_live_state_2.json", AC2_READ_MS = 60e3;
+    const AC2_DEF = { risk: null, maxLev: 20, killR: 15, maxSidePerDay: 5, newsMin: 30, custom: [] };
+    // { set, on, at, sha, live, read, err } as read; ac2Draft = what you changed here and did not save
+    let ac2 = null, ac2Draft = {}, ac2Busy = false, ac2AddOpen = false;
+    async function ac2File(path) {
+      const res = await syncApi("/contents/" + path + "?ref=" + encodeURIComponent(syncCfg().branch || "main"));
+      if (res.status === 404) return { doc: null, sha: "" };
+      if (!res.ok) throw new Error("GitHub " + res.status);
+      const j = await res.json();
+      // over 1 MB GitHub leaves the content out: read raw then
+      let text = j.content ? b64decode(j.content) : "";
+      if (!text) { const r = await syncApi("/contents/" + path + "?ref=" + encodeURIComponent(syncCfg().branch || "main"), { headers: { Accept: "application/vnd.github.raw" } }); if (!r.ok) throw new Error("GitHub " + r.status); text = await r.text(); }
+      let doc = null; try { doc = JSON.parse(text); } catch (e) { doc = null; }
+      if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new Error(path + " in the sync repo does not read");
+      return { doc, sha: cText(j.sha || "", 80) };
+    }
+    function ac2SetOf(f) {
+      const d = f.doc || {}, raw = d.settings && typeof d.settings === "object" && !Array.isArray(d.settings) ? d.settings : {};
+      return { set: cleanBotSet(raw), raw, on: d.on === true, at: typeof d.at === "string" ? cText(d.at, 40) : "", sha: f.sha };
+    }
+    // Its state file: the bot's report (botLiveOf) and the account's own lines.
+    function ac2LiveOf(j) {
+      if (!j) return null;
+      const l = botLiveOf(j), a = j.account && typeof j.account === "object" ? j.account : {}, w = j.wallet && typeof j.wallet === "object" ? j.wallet : null;
+      l.on = a.on === true; l.why = cText(a.why || "", 80); l.err = cText(j.account_error || "", 200);
+      l.wallet = w && (botNumOk(w.INR) || botNumOk(w.USD)) ? { INR: botNumOk(w.INR) ? w.INR : null, USD: botNumOk(w.USD) ? w.USD : null, at: botNum(w.at) * 1000 } : null;
+      const src = j.orders && typeof j.orders === "object" ? j.orders : {};
+      l.trades = Object.keys(src).map(k => botOrderOf(Object.assign({ id: k }, src[k]))).filter(Boolean).sort((x, y) => (y.fill || y.placed) - (x.fill || x.placed));
+      return l;
+    }
+    async function ac2Kick(force) {
+      if (ac2Busy || !syncReady() || scannerLocked() || (!force && ac2 && Date.now() - ac2.read < AC2_READ_MS)) return;
+      ac2Busy = true;
+      try {
+        const [a, b] = await Promise.all([ac2File(AC2_SET), ac2File(AC2_STATE)]);
+        ac2 = Object.assign(ac2SetOf(a), { live: ac2LiveOf(b.doc), read: Date.now(), err: "" });
+      } catch (e) { ac2 = Object.assign({ set: {}, raw: {}, on: false, at: "", sha: "", live: null }, ac2, { read: Date.now(), err: cText(e.message, 160) }); }
+      finally { ac2Busy = false; }
+      renderAc2();
+    }
+    function ac2Want() { return Object.assign({}, AC2_DEF, ac2 ? ac2.set : {}, ac2Draft); }
+    function ac2Changed() { const was = Object.assign({}, AC2_DEF, ac2 ? ac2.set : {}); return Object.keys(ac2Draft).filter(k => JSON.stringify(ac2Draft[k]) !== JSON.stringify(was[k])); }
+    function ac2Put(k, v) { ac2Draft[k] = v; renderAc2(); }
+    function ac2Num(k, raw) {
+      const t = String(raw).trim().replace(",", ".");
+      if (t === "") { ac2Put(k, AC2_DEF[k]); return; }
+      const x = Number(t);
+      if (!isFinite(x)) { toast("Type a number"); renderAc2(); return; }
+      ac2Put(k, k === "risk" ? +(x / botFx()).toFixed(4) : x);
+    }
+    function ac2Use(kind, n) {
+      const s = botSlotAt(kind, n), list = ac2Want().custom;
+      if (!s) { toast("Nothing is saved there"); return; }
+      if (list.length >= BOT_CUSTOM_MAX) { toast("At most " + BOT_CUSTOM_MAX + " strategies"); return; }
+      const x = botSlotEntry(kind, n, s, list);
+      if (!x.bot) { toast(x.name + " is backtest only: " + x.why[0]); return; }
+      ac2AddOpen = false;
+      ac2Put("custom", list.concat([x]));
+    }
+    function ac2Drop(id) { ac2Put("custom", ac2Want().custom.filter(x => x.id !== id)); }
+    function ac2Errs(w) {
+      const out = Object.keys(AC2_DEF).filter(k => !(k === "risk" && w.risk == null)).map(k => [k, botSetErr(k, w[k])]).filter(x => x[1]);
+      return out.map(([k, e]) => (BOT_LABEL[k] === "Added strategies" ? "Strategy" : BOT_LABEL[k] || k) + ": " + e);
+    }
+    // Writes the file: on = the switch. Refused when the file moved since this page read it (another device).
+    async function ac2Write(on, set) {
+      const now = ac2SetOf(await ac2File(AC2_SET));
+      if (now.sha !== ac2.sha) { Object.assign(ac2, now); throw new Error("it was changed on another device: check the page, then save again"); }
+      const settings = Object.assign({}, now.raw);
+      Object.keys(set).forEach(k => { if (set[k] == null) delete settings[k]; else settings[k] = set[k]; });
+      const doc = { version: 1, at: new Date().toISOString(), by: "journal " + appVersion(), on, settings };
+      const body = { message: "Second account: " + (on ? "on" : "off") + " [skip ci]", content: b64encode(JSON.stringify(doc, null, 1) + "\n"), branch: syncCfg().branch || "main" };
+      if (now.sha) body.sha = now.sha;
+      const res = await syncApi("/contents/" + AC2_SET, { method: "PUT", body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(res.status === 409 || res.status === 422 ? "it was changed on another device just now: try again" : "GitHub " + res.status);
+      const j = await res.json().catch(() => ({}));
+      Object.assign(ac2, ac2SetOf({ doc, sha: cText(j.content && j.content.sha || "", 80) }));
+    }
+    async function ac2Save(on) {
+      if (!ac2 || ac2Busy) return;
+      if (ac2.err) { toast("The account is not read yet: tap Read again first"); return; }
+      const w = ac2Want(), errs = ac2Errs(w), turn = on !== ac2.on, list = w.custom;
+      // Off goes through whatever else is on the page: it must always work, and sends no other change.
+      if (on || !turn) {
+        if (errs.length) { toast(errs[0]); return; }
+        if (on && w.risk == null) { toast("Set the risk a trade first"); return; }
+        if (on && !list.some(x => x.bot)) { toast("Pick a strategy first"); return; }
+      }
+      const rules = list.map(x => x.name + ": " + botCustomSetup(x).chips.join(", ")).join("\n") + "\nRisk " + (w.risk == null ? "not set" : botMoney(w.risk)) + " a trade, kill switch " + (w.killR ? w.killR + "R" : "off") + ", max leverage " + w.maxLev + "x";
+      if (on && !confirm((turn ? "Turn on the SECOND account (real money, not yours)?" : "Send these to the SECOND account (real money, not yours)?") + "\n\n" + rules + "\n\nIt takes new alerts from its next tick, about 2 minutes.")) return;
+      if (!on && turn && !confirm("Turn off the second account?\n\nNo new trades, and orders that have not filled are taken back. Open trades keep their stop and are looked after until they close.")) return;
+      ac2Busy = true;
+      try {
+        const offOnly = !on && turn;
+        await ac2Write(on, offOnly ? {} : w);
+        if (!offOnly) ac2Draft = {};
+        toast(turn ? (on ? "On from its next tick" : "Off from its next tick") : on ? "Saved: used from its next tick" : "Saved. The account is off");
+      } catch (e) { toast("Not saved: " + e.message); }
+      finally { ac2Busy = false; renderAc2(); }
+    }
+    function ac2AddHtml(list) {
+      const slots = [];
+      SLOT_KINDS.forEach(kind => slotsOf(kind).forEach((s, i) => { if (s && slotMkt(s.cfg) === "crypto") slots.push({ kind, n: i + 1, s }); }));
+      if (!slots.length) return '<div id="ac2List" class="bot-addl"><p>Nothing saved yet. On the Fib or Trendline tab, set the filters and rules, then tap Saved → Save.</p></div>';
+      const live = botStratList(botWanted(false).cfg);
+      return '<div id="ac2List" class="bot-addl">' + slots.map(({ kind, n, s }) => {
+        const x = botSlotEntry(kind, n, s, []), same = y => y.kind === kind && y.cfg && stratKey(kind, y.cfg) === stratKey(kind, s.cfg);
+        return '<div class="ba-r" data-ac2slot="' + kind + n + '"><div class="ba-t"><b>' + esc(x.name) + '</b><span>' + esc(botCustomSetup(x).chips.filter(c => c !== "Backtest only").join(" · ")) + '</span>'
+          + (x.bot ? '' : '<span class="ba-no">Backtest only: ' + esc(x.why.filter(w => !/played on 1D$/.test(w))[0] || x.why[0] || "no live version") + '</span>') + (live.some(same) ? '<span class="ba-no">Your own account trades this one now</span>' : '') + '</div><div class="ba-b">'
+          + (list.some(same) ? '<span class="ba-on">Picked</span>' : x.bot ? '<button type="button" class="bot-tog on" onclick="ac2Use(\'' + kind + "'," + n + ')">Use here</button>' : '') + '</div></div>';
+      }).join('') + '</div>';
+    }
+    function renderAc2() {
+      const host = document.getElementById('ac2Card');
+      if (!host) return;
+      if (scannerLocked()) { host.innerHTML = botLockedHtml('botLocked2'); return; }
+      let h = '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-terminal-border pb-2"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span><h3 class="font-bold text-white uppercase tracking-wider">Second CoinDCX account</h3></div>';
+      const l = ac2 && ac2.live, k = l && l.kill, w = ac2Want(), on = !!(ac2 && ac2.on), bad = l && l.settings && l.settings.bad.length ? l.settings.bad : [];
+      const badge = !ac2 ? ['Reading', 'bg-slate-800 text-slate-300'] : ac2.err ? ['Not read', 'bg-rose-500/15 text-rose-300'] : !l ? ['No key yet', 'bg-slate-800 text-slate-300'] : l.err ? ["Can't read the account", 'bg-rose-500/15 text-rose-300']
+        : !on ? ['Off', 'bg-slate-800 text-slate-300'] : !l.on ? ['Turning on', 'bg-amber-500/15 text-amber-300'] : k && k.tripped ? ['Stopped: kill switch', 'bg-rose-500/15 text-rose-300'] : l.why || bad.length ? ['No new trades', 'bg-rose-500/15 text-rose-300'] : ['Trading', 'bg-emerald-500/15 text-emerald-400'];
+      h += '<span id="ac2Badge" class="text-[10px] px-2 py-0.5 rounded ' + badge[1] + '">' + badge[0] + '</span></div>'
+        + '<p class="text-slate-400 text-[11px] leading-relaxed">The bot on another CoinDCX account, with its own strategy, risk and limits. Its trades and wallet show only here: they are not in your Dashboard, goals or Analysis.</p>';
+      if (!syncReady()) { host.innerHTML = h + '<p class="text-amber-300 text-[11px]">Connect GitHub sync first (Settings → Connections).</p>'; return; }
+      if (!ac2) { host.innerHTML = h; return; }
+      if (ac2.err) h += '<p id="ac2Err" class="text-rose-300 text-[11px]">' + esc(ac2.err) + '</p>';
+      if (!ac2.err && !l) h += '<div id="ac2Steps" class="text-[12px] text-slate-300 leading-relaxed"><b>To connect it</b><ol style="list-style:decimal;padding-left:1.2rem">'
+        + '<li>The owner of the account makes an API key on CoinDCX: futures trading on, withdrawals off, IP address <b>52.64.195.76</b>.</li>'
+        + '<li>On GitHub, trading-journal → Settings → Secrets and variables → Actions, add it as <b>COINDCX_API_KEY_2</b> and <b>COINDCX_API_SECRET_2</b>. Never paste a key here or in a chat.</li>'
+        + '<li>Its wallet shows here within about 30 minutes, with nothing traded. Then pick a strategy and a risk, and turn it on.</li></ol></div>';
+      if (l && l.err) h += '<p id="ac2Acc" class="text-rose-300 text-[11px]">CoinDCX did not let the bot read this account, so it does nothing: ' + esc(l.err) + '</p>';
+      if (l && bad.length) h += '<p class="text-rose-300 text-[11px]">Not used by the bot: ' + esc(bad.join('; ')) + '</p>';
+      if (l) {
+        const tone = v => v > 0 ? 'text-emerald-400' : v < 0 ? 'text-rose-400' : 'text-slate-100', act = l.active, open = act.filter(o => o.status === 'open').length, done = l.trades.filter(t => t.status === 'closed' && t.r != null), wins = done.filter(t => t.r > 0).length;
+        const card = (lab, v, sub, col) => '<div class="bg-terminal-card border border-terminal-border p-2.5 rounded-lg flex flex-col justify-between" data-ac2now="' + lab + '"><span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">' + lab + '</span><div class="my-0.5"><div class="text-base sm:text-lg font-bold ' + (col || 'text-slate-100') + ' mono-num">' + v + '</div><div class="text-[10px] text-slate-400">' + esc(sub) + '</div></div></div>';
+        const wl = l.wallet, wt = wl ? [wl.INR != null ? money(wl.INR, 'INR', 0) : '', wl.USD ? money(wl.USD, 'USD', 2) : ''].filter(Boolean).join(' + ') || money(0, 'INR', 0) : '—';
+        h += '<section id="ac2Now" class="grid grid-cols-2 sm:grid-cols-4 statrow">' + card('Wallet', wt, wl ? 'read ' + balTimeText(wl.at) : 'not read yet')
+          + card('Realized', botSMoney(l.realized || 0), done.length ? done.length + ' closed · ' + wins + 'W ' + (done.length - wins) + 'L' : 'no closed trades', tone(l.realized))
+          + card('Open trades', open + (act.length > open ? ' + ' + (act.length - open) + ' waiting' : ''), 'one per coin')
+          + card('Kill switch', k && k.limit ? botMoney(k.down) + ' / ' + botMoney(k.limit, 0) : w.killR ? w.killR + 'R' : 'off', w.killR ? 'down from the best point' : 'nothing stops a losing run', k && k.tripped ? 'text-rose-400' : '') + '</section>';
+      }
+      h += '<p class="text-[10px] text-slate-500">Read ' + new Date(ac2.read).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '. <button type="button" id="ac2Again" class="underline" onclick="ac2Kick(true)">Read again</button></p>';
+      // the strategy
+      h += '<div class="text-slate-300 font-semibold">Strategy</div>';
+      h += w.custom.length ? '<div class="bot-addl" id="ac2Strats">' + w.custom.map(x => '<div class="ba-r" data-ac2strat="' + esc(x.id) + '"><div class="ba-t"><b>' + esc(x.name) + '</b><span>' + esc(botCustomSetup(x).chips.join(' · ')) + '</span></div><div class="ba-b"><button type="button" class="bot-tog" onclick="ac2Drop(\'' + esc(x.id) + '\')">Remove</button></div></div>').join('') + '</div>'
+        : '<p id="ac2None" class="text-[12px] text-slate-400">None picked. It takes one of your saved strategies, as a copy: changing the saved one later does not change it here.</p>';
+      h += '<button type="button" id="ac2AddBtn" class="bot-tog on" aria-expanded="' + ac2AddOpen + '" onclick="ac2AddOpen=!ac2AddOpen;renderAc2()">' + (w.custom.length ? '+ Another strategy' : 'Pick a strategy') + '</button>' + (ac2AddOpen ? ac2AddHtml(w.custom) : '');
+      // risk and limits
+      const wu = l && l.wallet ? (l.wallet.INR || 0) / botFxInr() + (l.wallet.USD || 0) : 0, pct = w.risk && wu ? w.risk / wu * 100 : 0;
+      const line = (key, name, unit, help, zero) => { const L = BOT_LIMITS[key], m = key === 'risk', fx = m ? botFx() : 1, v = w[key];
+        return '<div class="bl-r" data-ac2row="' + key + '"><span class="bl-n">' + name + '</span><span class="bl-in"><span class="text-slate-500">' + (m ? curSym(viewCur()) : '') + '</span><input type="number" inputmode="decimal" aria-label="' + name + '" data-ac2="' + key + '" value="' + (v == null ? '' : +(v * fx).toFixed(m ? 2 : 4)) + '" min="' + +(L[0] * fx).toFixed(2) + '" max="' + +(L[1] * fx).toFixed(2) + '" step="any" onchange="ac2Num(\'' + key + '\',this.value)" class="w-24 bg-terminal-surface border border-terminal-border rounded px-2 py-1 text-white text-right">' + (unit ? '<span class="text-slate-500">' + unit + '</span>' : '') + '</span><p class="bl-h">' + (zero && v === 0 ? zero : help) + '</p></div>'; };
+      h += '<div class="bl"><div class="bl-b"><h4>Size of a trade</h4>' + line('risk', 'Risk a trade', '', w.risk == null ? 'Needed before it can be turned on' : 'Lost when the stop is hit' + (pct ? ': ' + (+pct.toFixed(1)) + '% of its wallet' : ''))
+        + line('maxLev', 'Max leverage', 'x', 'Each trade uses less when its stop is wide') + '</div><div class="bl-b"><h4>When it stops</h4>'
+        + line('killR', 'Kill switch', 'R', 'No new trades once it is this far under its best point' + (w.risk ? ': ' + botMoney(w.killR * w.risk) : ''), 'Off: nothing stops a losing run') + line('newsMin', 'No new trade near news', 'min', 'Before and after CPI, PPI and FOMC', 'Off: it trades through news')
+        + '</div><div class="bl-b"><h4>How many trades</h4>' + line('maxSidePerDay', 'Max buys / sells a day', '', 'New buys a day, and the same for sells', 'No limit') + '</div></div>';
+      if (pct > 5) h += '<p id="ac2RiskWarn" class="text-[11px] text-amber-300">Risk is ' + (+pct.toFixed(1)) + '% of its wallet: 10 losses in a row would take about ' + Math.min(100, Math.round(pct * 10)) + '% of it.</p>';
+      const ch = ac2Changed(), errs = ac2Errs(w);
+      if (errs.length) h += '<p id="ac2Errs" class="text-[11px] text-rose-300">' + errs.map(esc).join('<br>') + '</p>';
+      if (ch.length) h += '<p id="ac2Pend" class="text-[11px] text-amber-300">Not saved yet: ' + esc(ch.map(x => x === 'custom' ? 'strategy' : (BOT_LABEL[x] || x).toLowerCase()).join(', ')) + '</p>';
+      const btn = 'px-3 py-1.5 font-bold rounded disabled:opacity-40 ';
+      h += '<div class="flex flex-wrap gap-2 pt-2 border-t border-terminal-border"><button type="button" id="ac2Save" onclick="ac2Save(' + on + ')" class="' + btn + 'bg-amber-500 text-black"' + (ch.length && !errs.length && !ac2.err ? '' : ' disabled') + '>Save</button>'
+        + (on ? '<button type="button" id="ac2Off" onclick="ac2Save(false)" class="' + btn + 'bg-rose-500 text-black">Turn off</button>'
+          : '<button type="button" id="ac2On" onclick="ac2Save(true)" class="' + btn + 'bg-terminal-surface border border-terminal-border text-slate-200"' + (l && !l.err && !ac2.err ? '' : ' disabled title="Connect its key first"') + '>Turn on</button>')
+        + (ch.length ? '<button type="button" id="ac2Discard" onclick="ac2Draft={};renderAc2()" class="px-3 py-1.5 text-slate-300 rounded">Discard changes</button>' : '') + '</div>';
+      if (l && l.trades.length) h += '<div class="text-slate-300 font-semibold">Its trades</div><div class="overflow-x-auto"><table id="ac2Trades" class="w-full text-left"><thead><tr class="text-slate-500"><th class="py-1 pr-3">Opened</th><th class="pr-3">Trade</th><th class="pr-3">Strategy</th><th class="pr-3 text-right">R</th><th class="text-right">P&amp;L</th></tr></thead><tbody>'
+        + l.trades.slice(0, 50).map(t => { const c = t.r > 0 ? 'text-emerald-400' : t.r < 0 ? 'text-rose-400' : ''; return '<tr class="border-t border-terminal-border"><td class="py-1 pr-3">' + esc(balTimeText((t.fill || t.placed) * 1000)) + '</td><td class="pr-3">' + esc(botCoinOf(t.pair)) + (t.side === 'short' ? ' short' : ' long') + '</td><td class="pr-3">' + esc(t.cname || '') + '</td><td class="pr-3 text-right mono-num ' + c + '">' + (t.status === 'open' ? 'open' : t.r == null ? '—' : rfmt(t.r)) + '</td><td class="text-right mono-num ' + c + '">' + (t.status === 'open' || t.pnl == null ? '—' : botSMoney(t.pnl)) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        + (l.trades.length > 50 ? '<p class="text-[10px] text-slate-500">The newest 50 of ' + l.trades.length + '.</p>' : '');
+      if (l && l.seen.some(x => !x.traded)) h += '<details id="ac2Seen"><summary class="text-slate-400 cursor-pointer">Last alerts and why it passed</summary><div class="text-[11px] text-slate-400 leading-relaxed mt-1">' + l.seen.map(x => esc(balTimeText(x.t * 1000) + ' · ' + x.sym + ' ' + x.what + ' · ' + x.why)).join('<br>') + '</div></details>';
+      host.innerHTML = h; watchStatRows(host);
+    }
     // The venue and coin of a bot order or a trade, in one spelling: "delta|AVAXUSD", "coindcx|INJUSDT".
     function botSymKey(s) { return String(s || "").toUpperCase().replace(/^DELTA:/, "").replace(/^B-/, "").replace(/[^A-Z0-9]/g, ""); }
     function botOrderKey(o) { return (/^DELTA:/i.test(o.pair) ? "delta" : "coindcx") + "|" + botSymKey(o.pair); }
@@ -31496,6 +31674,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.48', pr: 406, title: 'The bot on a second CoinDCX account', date: '2027-01-02', pts: ['New page: Settings → Auto trade → Second account. The bot can trade another CoinDCX account on its own saved strategy, with its own risk, kill switch and limits.', 'It is off until you turn it on. Its trades and wallet show only on that page: your Dashboard, goals, Analysis and your own bot do not change.'] },
       { v: '12.47', pr: 404, title: 'Live vs backtest, trade by trade', date: '2027-01-01', pts: ['Signals → Auto trade → Trade by trade puts every live bot trade beside the backtest of its own alert: entry, exit, costs and R, the gap, and where it comes from.', 'Each trade is played with the rules the bot had when it placed it, so trades of strategies you turned off count too. Real prices, fees and funding come from CoinDCX.', 'Trades closed by hand or by the exchange stand apart. The old list is under Missed or extra. Nothing changes on the live bot.'] },
       { v: '12.46', pr: 405, title: 'iPhone: a long press no longer marks text', date: '2027-01-01', pts: ['Holding a finger on the page no longer selects words in blue, on an iPhone or iPad. Boxes you type in and codes to copy still can.'] },
       { v: '12.44', pr: 403, title: 'iPhone: the page no longer shrinks', date: '2027-01-01', pts: ['Pinching to zoom out no longer shrinks the page into a corner with black around it. Zooming in still works.'] },
