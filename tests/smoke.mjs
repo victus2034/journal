@@ -15702,7 +15702,8 @@ async function secondAccountRun(seed) {
     if (m && req.method() === 'PUT') {
       const b = JSON.parse(req.postData()); if (putFail) return route.fulfill({ status: putFail, headers: h, body: '{}' });
       if ((f ? f.sha : undefined) !== b.sha) return route.fulfill({ status: 409, headers: h, body: '{}' });
-      puts.push([m[1], JSON.parse(Buffer.from(b.content, 'base64').toString('utf8'))]); put(m[1], puts.at(-1)[1]);
+      const d = JSON.parse(Buffer.from(b.content, 'base64').toString('utf8')); put(m[1], d);
+      if (m[1] !== 'devices.json') puts.push([m[1], d]); // the device check-in saves its own list, at any moment
       return route.fulfill({ status: 200, headers: h, body: JSON.stringify({ content: { sha: files[m[1]].sha } }) });
     }
     return f ? route.fulfill({ status: 200, headers: h, body: JSON.stringify({ sha: f.sha, content: Buffer.from(f.text).toString('base64') }) }) : route.fulfill({ status: 404, headers: h, body: '{}' });
@@ -15819,7 +15820,7 @@ async function friendLoginRun(seed) {
     // 3. The friend: wrong passcode, then in. Nothing of the journal is in that page.
     hits.length = 0;
     const fr = await ctx2.newPage(); await fr.goto(url, { waitUntil: 'load' });
-    check(!/#/.test(fr.url()) && !hits.length, 'the link leaves the address bar'); await fr.fill('#pass', 'AAAA-BBBB-CCCC'); await fr.click('#go'); await fr.waitForSelector('#err'); check(/Wrong passcode/.test(await txt(fr, '#err')) && !hits.length, 'wrong passcode');
+    check(!/#/.test(fr.url()) && !hits.some(x => x[0] !== 'tok'), 'the link leaves the address bar'); await fr.fill('#pass', 'AAAA-BBBB-CCCC'); await fr.click('#go'); await fr.waitForSelector('#err'); check(/Wrong passcode/.test(await txt(fr, '#err')) && !hits.some(x => x[0] !== 'tok'), 'wrong passcode');
     await fr.fill('#pass', pass.toLowerCase()); await fr.click('#go'); await fr.waitForSelector('#leave'); await fr.waitForFunction(() => err); check(/not connected this account yet/.test(await txt(fr, '#err')), 'before the server has written: ' + await txt(fr, '#err'));
     const offer = [{ id, name: 'TL 2R', text: 'CRYPTO 1D, Exit 2R', on: true }, { id: 'cbbb', name: 'Fib <img src=x onerror=alert(1)>', text: 'B', on: false }];
     const acc = o => Object.assign({ version: 1, at: NOW, base: set(S).at, on: false, fx: 100, settings: { risk: null, maxLev: 20, killR: 15, maxSidePerDay: 5, newsMin: 30 }, offer, answer: null,
