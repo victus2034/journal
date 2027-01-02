@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Auto trade account</title>
+<style>
+  :root{--bg:#f7f4ee;--card:#fffdf9;--line:#e3ddd1;--ink:#26221b;--dim:#6d6558;--up:#1c7c4a;--down:#c0392b;--warn:#8f5a00;--btn:#26221b;--btnink:#fffdf9;--field:#fff}
+  @media (prefers-color-scheme:dark){:root{--bg:#000;--card:#0b0b0b;--line:#2a2a2a;--ink:#f2f2f2;--dim:#a0a0a0;--up:#34d27b;--down:#ff6b6b;--warn:#f0b44c;--btn:#f2f2f2;--btnink:#000;--field:#000}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  main{max-width:720px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+  h1{font-size:22px;line-height:1.25;margin:0}
+  h2{font-size:15px;margin:26px 0 8px}
+  p{margin:0}
+  .dim{color:var(--dim);font-size:13px}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
+  .msg{font-size:13px;margin-top:10px}
+  .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+  .tag{font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:3px 12px}
+  .tag.up{border-color:var(--up)}.tag.down{border-color:var(--down)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+  .nums{display:grid;grid-template-columns:repeat(4,1fr);overflow:hidden}
+  .nums>div{padding:12px 14px;border-left:1px solid var(--line)}.nums>div:first-child{border-left:0}
+  .nums b{display:block;font-size:19px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  @media (max-width:640px){.nums{grid-template-columns:1fr 1fr}.nums>div:nth-child(odd){border-left:0}.nums>div:nth-child(n+3){border-top:1px solid var(--line)}}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}.row:first-child{border-top:0}
+  .row>div:first-child{min-width:0;overflow-wrap:anywhere}
+  .in{display:flex;align-items:center;gap:6px;color:var(--dim);flex:none}
+  .in i{font-style:normal;width:26px}
+  input[type=number],input[type=text]{font:16px/1.3 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px}
+  input[type=number]{width:104px;text-align:right}
+  input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--up)}
+  button{font-family:inherit;font-size:15px;font-weight:600;line-height:1.2;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+  button.off{background:var(--down);color:#fff;border-color:var(--down)}
+  @media (prefers-color-scheme:dark){button.off{color:#000}}
+  button:disabled{opacity:.4;cursor:default}
+  button.link{border:0;background:none;padding:0 4px;min-height:32px;text-decoration:underline;color:var(--dim);font-weight:400;font-size:13px}
+  :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .tbl{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  th{text-align:left;color:var(--dim);font-weight:500}
+  th,td{padding:9px 14px;border-top:1px solid var(--line);white-space:nowrap}
+  thead th{border-top:0}.n{text-align:right}
+  @media (max-width:640px){th,td{padding:9px 8px}.wide{display:none}}
+  .login{max-width:380px;margin:12vh auto 0}
+  .login label{display:block;margin:18px 0 6px}.login input,.login button{width:100%}.login button{margin-top:12px}
+  details summary{cursor:pointer;padding:8px 0;min-height:40px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+/* The friend's own page to the second CoinDCX account (lakky, 2027-01-02: "it will only see auto trades nothing more than that").
+   A page of its own on purpose: none of the journal's code, data or settings is in it. Its token opens one private repository,
+   second-account, and nothing else. It reads account.json there (written by the bot's server) and writes request.json; the server
+   checks a request before anything changes (trading-journal tools/second_access.py). The link carries the token locked with a
+   passcode (journal index.html, friendMake). Money is kept in USDT and shown in rupees. */
+const KEY = "va2.login", TAG = /VA1\.([A-Za-z0-9_-]{16,64})\.(\d{6,7})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{24,8000})/, AAD = "victus-account-1", REPO = /^[\w.-]+\/second-account$/;
+const LIMITS = { risk: [0.1, 25, 0], maxLev: [1, 50, 1], killR: [0, 100, 0], newsMin: [0, 120, 1], maxSidePerDay: [0, 50, 1] };
+const app = document.getElementById("app"), enc = new TextEncoder();
+let login = null, link = null, acc = null, draft = {}, err = "", busy = false, sent = null, note = "", readAt = 0;
+
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const ok = v => typeof v === "number" && isFinite(v);
+const txt = (v, n) => typeof v === "string" ? v.slice(0, n) : "";
+const inr = (usd, sign) => { const v = usd * acc.fx, a = Math.abs(v); return (v < 0 && a >= 0.005 ? "-" : sign && a >= 0.005 ? "+" : "") + "₹" + a.toLocaleString("en-IN", { minimumFractionDigits: a >= 100 || !a ? 0 : 2, maximumFractionDigits: a >= 100 || !a ? 0 : 2 }); };
+const when = s => s > 0 ? new Date(s * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }) : "";
+const tone = v => v > 0 ? "up" : v < 0 ? "down" : "";
+const unb = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const b64 = s => { let b = ""; enc.encode(s).forEach(x => { b += String.fromCharCode(x); }); return btoa(b); };
+const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+
+async function gh(name, body) {
+  const res = await fetch("https://api.github.com/repos/" + login.r + "/contents/" + name, { method: body ? "PUT" : "GET", cache: "no-store", body: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: "Bearer " + login.t, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" } });
+  if (res.status === 401) { const e = new Error("ended"); e.ended = true; throw e; }
+  return res;
+}
+// account.json, every part checked: a missing or wrong part shows as nothing, never as a number.
+function clean(j) {
+  if (!j || typeof j !== "object" || Array.isArray(j)) throw new Error("the account does not read yet");
+  const s = j.settings && typeof j.settings === "object" ? j.settings : {}, b = j.bot && typeof j.bot === "object" ? j.bot : null, set = {}, arr = v => Array.isArray(v) ? v.filter(x => x && typeof x === "object") : [], n = v => ok(v) ? v : null;
+  Object.keys(LIMITS).forEach(k => { set[k] = n(s[k]); });
+  const a = j.answer && typeof j.answer === "object" ? j.answer : null;
+  return { at: n(j.at) || 0, base: txt(j.base, 40), on: j.on === true, fx: ok(j.fx) && j.fx > 0 ? j.fx : 99.3, set, answer: a ? { id: txt(a.id, 40), ok: a.ok === true, why: txt(a.why, 200) } : null,
+    offer: arr(j.offer).filter(x => typeof x.id === "string").slice(0, 20).map(x => ({ id: x.id, name: txt(x.name, 60) || "Strategy", text: txt(x.text, 600), on: x.on === true })),
+    bot: b && { on: b.on === true, why: txt(b.why, 80), error: txt(b.error, 200), bad: Array.isArray(b.bad) ? b.bad.map(x => txt(x, 200)).filter(Boolean) : [], realized: n(b.realized) || 0, down: n(b.down), limit: n(b.limit), tripped: b.tripped === true,
+      closed: n(b.closed) || 0, wins: n(b.wins) || 0, r: n(b.r) || 0, wallet: b.wallet && typeof b.wallet === "object" ? { inr: n(b.wallet.inr), usd: n(b.wallet.usd), at: n(b.wallet.at) || 0 } : null,
+      trades: arr(b.trades).map(t => ({ coin: txt(t.coin, 20), side: t.side === "short" ? "Short" : "Long", status: txt(t.status, 12), strat: txt(t.strat, 40), t: n(t.t) || 0, r: n(t.r), pnl: n(t.pnl) })),
+      seen: arr(b.seen).map(t => ({ t: n(t.t) || 0, coin: txt(t.coin, 20), why: txt(t.why, 200) })) } };
+}
+async function read() {
+  if (!login || busy) return;
+  busy = true;
+  try {
+    const res = await gh("account.json");
+    if (res.status === 404) { acc = null; throw new Error("The bot has not connected this account yet. Look again in a few minutes."); }
+    if (!res.ok) throw new Error("GitHub answered " + res.status + ". Try again in a minute.");
+    acc = clean(JSON.parse(unb64((await res.json()).content || ""))); err = ""; readAt = Date.now();
+    if (sent && acc.answer && acc.answer.id === sent.id) { note = acc.answer.ok ? "Done: the bot uses it now." : "Not changed: " + acc.answer.why + "."; if (acc.answer.ok && !sent.off) draft = {}; sent = null; }
+  } catch (e) { if (e.ended) { out("Your access to this account has ended."); return; } err = /fetch/i.test(e.message) ? "You are offline: this is the last reading." : e instanceof SyntaxError ? "The account does not read yet. Try again in a minute." : e.message; }
+  finally { busy = false; }
+  draw();
+}
+const want = () => Object.assign({}, acc.set, { picks: acc.offer.filter(x => x.on).map(x => x.id) }, draft);
+const changed = () => { const was = Object.assign({}, acc.set, { picks: acc.offer.filter(x => x.on).map(x => x.id) }); return Object.keys(draft).filter(k => JSON.stringify(draft[k]) !== JSON.stringify(was[k])); };
+const NAMES = { risk: "Risk a trade", maxLev: "Max leverage", killR: "Kill switch", newsMin: "No new trade near news", maxSidePerDay: "Max buys / sells a day" };
+function wrong(w) {
+  return Object.keys(LIMITS).filter(k => !(k === "risk" && w.risk == null)).filter(k => { const [lo, hi, whole] = LIMITS[k], v = w[k]; return !ok(v) || v < lo || v > hi || whole && v !== Math.round(v); })
+    .map(k => NAMES[k] + ": " + (k === "risk" ? inr(LIMITS.risk[0]) + " to " + inr(LIMITS.risk[1]) : LIMITS[k][0] + " to " + LIMITS[k][1]));
+}
+function num(k, v) { const t = String(v).trim(), x = Number(t); note = ""; draft[k] = t === "" ? (k === "risk" ? null : NaN) : k === "risk" ? +(x / acc.fx).toFixed(4) : x; draw(); }
+function pick(id, on) { note = ""; draft.picks = acc.offer.map(x => x.id).filter(x => x === id ? on : want().picks.includes(x)); draw(); }
+async function send(on) {
+  for (let i = 0; busy && i < 100; i++) await new Promise(f => setTimeout(f, 100)); // a reading under way
+  if (busy || !acc) return;
+  const w = want(), off = acc.on && !on;
+  if (!off) {
+    const bad = wrong(w); if (bad.length) { note = bad[0]; draw(); return; }
+    if (on && w.risk == null) { note = "Set the risk a trade first."; draw(); return; }
+    if (on && !w.picks.length) { note = "Switch a strategy on first."; draw(); return; }
+    if (on && !confirm((acc.on ? "Change how the bot trades with real money?" : "Let the bot trade this account with real money?") + "\n\n" + acc.offer.filter(x => w.picks.includes(x.id)).map(x => x.name).join(", ") + "\nRisk " + inr(w.risk) + " a trade, kill switch " + (w.killR ? w.killR + "R" : "off") + ", max leverage " + w.maxLev + "x")) return;
+  } else if (!confirm("Turn the bot off?\n\nNo new trades, and orders that have not filled are taken back. Open trades keep their stop and are looked after until they close.")) return;
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, "0")).join("");
+  const ask = off ? { version: 1, id, base: acc.base, on: false } : Object.assign({ version: 1, id, base: acc.base, on }, w);
+  busy = true; note = "Sending…"; draw();
+  try {
+    const was = await gh("request.json"); if (!was.ok && was.status !== 404) throw new Error("GitHub answered " + was.status);
+    const body = { message: "Request", content: b64(JSON.stringify(ask)) }; if (was.ok) body.sha = (await was.json()).sha;
+    const res = await gh("request.json", body); if (!res.ok) throw new Error("GitHub answered " + res.status);
+    sent = { id, off }; note = "Sent. The bot picks it up at its next look, in about 2 to 5 minutes.";
+  } catch (e) { if (e.ended) { busy = false; out("Your access to this account has ended."); return; } note = "Not sent: " + (/fetch/i.test(e.message) ? "you are offline" : e.message) + ". Nothing changed."; }
+  busy = false; draw();
+}
+function out(why) { try { localStorage.removeItem(KEY); } catch (e) {} login = null; acc = null; draft = {}; sent = null; note = ""; err = why || ""; draw(); }
+function leave() { if (confirm("Log out on this device? Your link and passcode open it again.")) out(""); }
+
+function draw() {
+  const at = document.activeElement && document.activeElement.id;
+  app.innerHTML = login ? page() : door();
+  const el = at && document.getElementById(at); if (el) el.focus();
+}
+function door() {
+  return '<div class="login"><h1>Auto trade account</h1><p class="dim" style="margin-top:6px">' + (link ? "Type the passcode you were given." : "Open the link you were given. It is asked for only once on this device.") + '</p>'
+    + (link ? '<form id="door"><label for="pass">Passcode</label><input type="text" id="pass" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="main" id="go">Open</button></form>' : "")
+    + (err ? '<p class="msg down" id="err" role="alert">' + esc(err) + "</p>" : "") + "</div>";
+}
+function page() {
+  const again = '<button class="link" id="again">Read again</button>';
+  if (!acc) return '<div class="head"><h1>Auto trade account</h1></div><p id="err" class="' + (err ? "warn" : "dim") + '">' + esc(err || "Reading…") + "</p>" + (err ? again : "") + '<button class="link" id="leave">Log out</button>';
+  const b = acc.bot, w = want(), ch = changed(), bad = wrong(w), quiet = acc.at && Date.now() / 1000 - acc.at > 5400;
+  const st = !b ? ["No key yet", ""] : b.error ? ["Can't read the account", "down"] : quiet ? ["Bot not answering", "down"] : !acc.on ? ["Off", ""] : !b.on ? ["Turning on", "warn"] : b.tripped ? ["Stopped: kill switch", "down"] : b.why || b.bad.length ? ["No new trades", "down"] : ["Trading", "up"];
+  let h = '<div class="head"><h1>Auto trade account</h1><span class="tag ' + st[1] + '" id="tag">' + st[0] + "</span></div>";
+  if (err) h += '<p class="msg warn" id="err" style="margin-bottom:10px">' + esc(err) + "</p>";
+  if (!b) h += '<p class="dim">The account\'s API key is not connected yet. Nothing trades.</p>';
+  else {
+    const cell = (l, v, sub, c) => '<div><span class="dim">' + l + '</span><b class="' + (c || "") + '">' + v + '</b><span class="dim">' + esc(sub) + "</span></div>", wl = b.wallet, open = b.trades.filter(t => t.status === "open").length, wait = b.trades.filter(t => t.status === "pending").length;
+    h += '<section class="card nums" id="nums">' + cell("Wallet", wl && (wl.inr != null || wl.usd != null) ? "₹" + ((wl.inr || 0) + (wl.usd || 0) * acc.fx).toLocaleString("en-IN", { maximumFractionDigits: 0 }) : "—", wl ? "read " + when(wl.at) : "not read yet")
+      + cell("Result", inr(b.realized, true), b.closed ? b.closed + " closed · " + b.wins + "W " + (b.closed - b.wins) + "L" : "no closed trades", tone(b.realized)) + cell("Open trades", open + (wait ? " + " + wait + " waiting" : ""), "one per coin")
+      + cell("Kill switch", b.limit ? inr(b.down || 0) + " / " + inr(b.limit) : w.killR ? w.killR + "R" : "off", "down from the best point", b.tripped ? "down" : "") + "</section>";
+    if (b.error) h += '<p class="msg down">CoinDCX did not let the bot read this account, so it does nothing: ' + esc(b.error) + "</p>";
+    else if (b.why && acc.on) h += '<p class="msg down">' + esc(b.why) + "</p>";
+    if (b.bad.length) h += '<p class="msg down">Not used by the bot: ' + esc(b.bad.join("; ")) + "</p>";
+  }
+  h += '<p class="dim" style="margin-top:8px">Updated: ' + (when(acc.at) || "never") + " " + again + "</p>";
+  h += "<h2>Strategy</h2>" + (acc.offer.length ? '<div class="card" id="offer">' + acc.offer.map(x => '<label class="row"><div><b>' + esc(x.name) + '</b><div class="dim">' + esc(x.text) + '</div></div><input type="checkbox" id="p-' + esc(x.id) + '" data-pick="' + esc(x.id) + '"' + (w.picks.includes(x.id) ? " checked" : "") + "></label>").join("") + "</div>" : '<p class="dim" id="offer">None yet. The bot\'s owner adds them.</p>');
+  const line = (k, unit, help) => { const m = k === "risk", v = w[k]; return '<div class="row"><div><label for="n-' + k + '"><b>' + NAMES[k] + '</b></label><div class="dim">' + esc(help) + '</div></div><span class="in">' + (m ? "₹" : "") + '<input type="number" inputmode="decimal" step="any" id="n-' + k + '" data-num="' + k + '" value="' + (ok(v) ? +(v * (m ? acc.fx : 1)).toFixed(2) : "") + '"><i>' + unit + "</i></span></div>"; };
+  const wu = b && b.wallet ? (b.wallet.inr || 0) / acc.fx + (b.wallet.usd || 0) : 0, pct = w.risk && wu ? w.risk / wu * 100 : 0;
+  h += '<h2>Risk and limits</h2><div class="card">' + line("risk", "", w.risk == null ? "Needed before it can be turned on" : "Lost when the stop is hit" + (pct ? ": " + +pct.toFixed(1) + "% of the wallet" : "")) + line("maxLev", "x", "Each trade uses less when its stop is wide")
+    + line("killR", "R", w.killR === 0 ? "Off: nothing stops a losing run" : "No new trades once it is this far under its best point" + (w.risk && ok(w.killR) ? ": " + inr(w.killR * w.risk) : "")) + line("newsMin", "min", w.newsMin === 0 ? "Off: it trades through news" : "Before and after CPI, PPI and FOMC") + line("maxSidePerDay", "", w.maxSidePerDay === 0 ? "No limit" : "New buys a day, and the same for sells") + "</div>";
+  if (pct > 5) h += '<p class="msg warn" id="big">Risk is ' + +pct.toFixed(1) + "% of the wallet: 10 losses in a row would take about " + Math.min(100, Math.round(pct * 10)) + "% of it.</p>";
+  if (bad.length) h += '<p class="msg down" id="bad">' + bad.map(esc).join("<br>") + "</p>";
+  const stop = busy || sent;
+  h += '<div class="acts"><button class="main" id="save"' + (ch.length && !bad.length && !stop ? "" : " disabled") + ">Save</button>" + (acc.on ? '<button class="off" id="off"' + (busy || sent && sent.off ? " disabled" : "") + ">Turn off</button>" : '<button id="on"' + (b && !b.error && !stop && !bad.length ? "" : " disabled") + ">Turn on</button>")
+    + (ch.length && !sent ? '<button id="undo">Discard changes</button>' : "") + '</div><p class="msg" id="note" role="status">' + esc(note || (ch.length ? "Not saved yet." : "")) + "</p>";
+  if (b && b.trades.length) h += '<h2>Trades</h2><div class="card tbl"><table id="trades"><thead><tr><th>Opened</th><th>Trade</th><th class="wide">Strategy</th><th class="n">R</th><th class="n">P&amp;L</th></tr></thead><tbody>'
+    + b.trades.slice(0, 200).map(t => "<tr><td>" + when(t.t) + "</td><td>" + esc(t.coin + " " + t.side) + '</td><td class="wide">' + esc(t.strat) + '</td><td class="n ' + tone(t.r) + '">' + (t.r == null ? esc(t.status === "pending" ? "waiting" : t.status === "open" ? "open" : "—") : (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "R") + '</td><td class="n ' + tone(t.pnl) + '">' + (t.pnl == null ? "—" : inr(t.pnl, true)) + "</td></tr>").join("") + "</tbody></table></div>";
+  if (b && b.seen.length) h += '<details id="seen"><summary class="dim">Last alerts it did not take, and why</summary>' + b.seen.map(x => '<p class="dim">' + esc(when(x.t) + " · " + x.coin + " · " + x.why) + "</p>").join("") + "</details>";
+  return h + '<p style="margin-top:26px"><button class="link" id="leave">Log out</button></p>';
+}
+async function open(ev) {
+  ev.preventDefault();
+  const pass = document.getElementById("pass").value.toUpperCase().replace(/[^A-Z0-9]/g, ""), go = document.getElementById("go"); if (!pass || go.disabled) return;
+  go.disabled = true; go.textContent = "Opening…"; let v = null;
+  try {
+    const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: unb(link.s), iterations: link.n }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    v = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb(link.i), additionalData: enc.encode(AAD) }, key, unb(link.c))));
+  } catch (e) { v = null; }
+  if (!v || typeof v.t !== "string" || !v.t || !REPO.test(v.r || "")) { err = "Wrong passcode."; draw(); document.getElementById("pass").focus(); return; }
+  login = { r: v.r, t: v.t }; link = null; err = "";
+  try { localStorage.setItem(KEY, JSON.stringify(login)); } catch (e) {}
+  draw(); read();
+}
+function takeLink() {
+  const raw = location.hash; if (!raw) return;
+  try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  const m = TAG.exec(raw); if (!m || +m[2] < 100000 || +m[2] > 5000000) { if (!login) err = "This link is cut short. Ask for it again."; return; }
+  link = { s: m[1], n: +m[2], i: m[3], c: m[4] }; login = null; acc = null; draft = {}; sent = null; err = "";
+}
+app.addEventListener("submit", open);
+app.addEventListener("click", e => { const id = e.target.id; if (id === "again") read(); else if (id === "save") send(acc.on); else if (id === "on") send(true); else if (id === "off") send(false); else if (id === "undo") { draft = {}; note = ""; draw(); } else if (id === "leave") leave(); });
+app.addEventListener("change", e => { const d = e.target.dataset; if (d.num) num(d.num, e.target.value); else if (d.pick) pick(d.pick, e.target.checked); });
+addEventListener("hashchange", () => { takeLink(); draw(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+// read by itself: every minute, every 20 seconds while it waits for an answer; never while something is being typed
+function tick() { const el = document.activeElement; if (login && !document.hidden && !(el && el.dataset && el.dataset.num) && Date.now() - readAt > (sent ? 15e3 : 55e3)) read(); }
+setInterval(tick, 20e3);
+try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (v && typeof v.t === "string" && REPO.test(v.r || "")) login = { r: v.r, t: v.t }; } catch (e) {}
+takeLink(); draw(); read();
+</script>
+</body>
+</html>

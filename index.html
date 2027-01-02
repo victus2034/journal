@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
   <title>Victus Journal — Intraday Trading Workstation</title>
-  <meta name="app-version" content="12.48">
+  <meta name="app-version" content="12.49">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="application-name" content="Victus Journal">
@@ -10701,7 +10701,7 @@
       openModalSheet("Link for " + r.name, body => {
         const line = (l, id, v) => '<label for="' + id + '" class="text-slate-400 block">' + l + '</label><div class="flex items-center gap-2"><input type="text" readonly id="' + id + '" value="' + esc(v) + '" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-slate-200 font-mono text-[11px]"><button type="button" onclick="guestCopy(\'' + id + '\')" class="px-3 py-1.5 bg-terminal-surface border border-terminal-border text-slate-200 rounded hover:border-amber-500">Copy</button></div>';
         body.innerHTML = line("Link", "mGuestLink", r.link) + line("Passcode", "mGuestCode", r.pass)
-          + '<p class="text-amber-300 text-[11px] leading-relaxed">Copy both now: they are not shown again. Send the passcode separately from the link. Anyone with both can open the guest view.</p>';
+          + '<p class="text-amber-300 text-[11px] leading-relaxed">Copy both now: they are not shown again. Send the passcode separately from the link. Anyone with both can open ' + (r.friend ? 'and change that account\'s bot' : 'the guest view') + '.</p>';
       }, () => true);
       document.getElementById("modalSheetSaveBtn").innerText = "Done";
     }
@@ -31065,9 +31065,13 @@
       if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new Error(path + " in the sync repo does not read");
       return { doc, sha: cText(j.sha || "", 80) };
     }
+    function ac2Union(a, b) { const out = (a || []).slice(); (b || []).forEach(x => { if (!out.some(y => y.id === x.id)) out.push(x); }); return out; }
     function ac2SetOf(f) {
       const d = f.doc || {}, raw = d.settings && typeof d.settings === "object" && !Array.isArray(d.settings) ? d.settings : {};
-      return { set: cleanBotSet(raw), raw, on: d.on === true, at: typeof d.at === "string" ? cText(d.at, 40) : "", sha: f.sha };
+      const fr = d.friend && typeof d.friend === "object" ? d.friend : null, set = cleanBotSet(raw);
+      // offer: the strategies the friend may switch on and off on their own page (v12.49); what trades now is always one of them
+      return { set, raw, on: d.on === true, at: typeof d.at === "string" ? cText(d.at, 40) : "", sha: f.sha, offer: ac2Union((Array.isArray(d.offer) ? d.offer : []).slice(0, 30).map(x => { const y = Object.assign({}, x); delete y.text; return (cleanBotSet({ custom: [y] }).custom || [])[0]; }).filter(Boolean), set.custom),
+        friend: fr ? { ok: fr.ok === true, why: cText(fr.why || "", 200), at: typeof fr.at === "string" ? cText(fr.at, 40) : "" } : null, rawFriend: fr };
     }
     // Its state file: the bot's report (botLiveOf) and the account's own lines.
     function ac2LiveOf(j) {
@@ -31085,12 +31089,13 @@
       try {
         const [a, b] = await Promise.all([ac2File(AC2_SET), ac2File(AC2_STATE)]);
         ac2 = Object.assign(ac2SetOf(a), { live: ac2LiveOf(b.doc), read: Date.now(), err: "" });
-      } catch (e) { ac2 = Object.assign({ set: {}, raw: {}, on: false, at: "", sha: "", live: null }, ac2, { read: Date.now(), err: cText(e.message, 160) }); }
+      } catch (e) { ac2 = Object.assign({ set: {}, raw: {}, on: false, at: "", sha: "", live: null, offer: [], friend: null }, ac2, { read: Date.now(), err: cText(e.message, 160) }); }
       finally { ac2Busy = false; }
       renderAc2();
     }
-    function ac2Want() { return Object.assign({}, AC2_DEF, ac2 ? ac2.set : {}, ac2Draft); }
-    function ac2Changed() { const was = Object.assign({}, AC2_DEF, ac2 ? ac2.set : {}); return Object.keys(ac2Draft).filter(k => JSON.stringify(ac2Draft[k]) !== JSON.stringify(was[k])); }
+    function ac2Was() { return Object.assign({}, AC2_DEF, ac2 ? ac2.set : {}, { offer: ac2 ? ac2.offer : [] }); }
+    function ac2Want() { const w = Object.assign(ac2Was(), ac2Draft); w.offer = ac2Union(w.offer, w.custom); return w; }
+    function ac2Changed() { const was = ac2Was(); return Object.keys(ac2Draft).filter(k => JSON.stringify(ac2Draft[k]) !== JSON.stringify(was[k])); }
     function ac2Put(k, v) { ac2Draft[k] = v; renderAc2(); }
     function ac2Num(k, raw) {
       const t = String(raw).trim().replace(",", ".");
@@ -31108,18 +31113,28 @@
       ac2AddOpen = false;
       ac2Put("custom", list.concat([x]));
     }
-    function ac2Drop(id) { ac2Put("custom", ac2Want().custom.filter(x => x.id !== id)); }
+    // Remove: it no longer trades there and the friend can't switch it on. Use again: one the friend switched off.
+    function ac2Drop(id) { const w = ac2Want(); if (w.offer.some(x => x.id === id)) ac2Draft.offer = w.offer.filter(x => x.id !== id); ac2Put("custom", w.custom.filter(x => x.id !== id)); }
+    function ac2Back(id) {
+      const w = ac2Want(), x = w.offer.find(y => y.id === id);
+      if (!x || w.custom.some(y => y.id === id)) return;
+      if (w.custom.length >= BOT_CUSTOM_MAX) { toast("At most " + BOT_CUSTOM_MAX + " strategies"); return; }
+      ac2Put("custom", w.custom.concat([x]));
+    }
     function ac2Errs(w) {
       const out = Object.keys(AC2_DEF).filter(k => !(k === "risk" && w.risk == null)).map(k => [k, botSetErr(k, w[k])]).filter(x => x[1]);
       return out.map(([k, e]) => (BOT_LABEL[k] === "Added strategies" ? "Strategy" : BOT_LABEL[k] || k) + ": " + e);
     }
     // Writes the file: on = the switch. Refused when the file moved since this page read it (another device).
-    async function ac2Write(on, set) {
+    async function ac2Write(on, all) {
+      const set = Object.assign({}, all), offer = set.offer; delete set.offer;
       const now = ac2SetOf(await ac2File(AC2_SET));
       if (now.sha !== ac2.sha) { Object.assign(ac2, now); throw new Error("it was changed on another device: check the page, then save again"); }
       const settings = Object.assign({}, now.raw);
       Object.keys(set).forEach(k => { if (set[k] == null) delete settings[k]; else settings[k] = set[k]; });
-      const doc = { version: 1, at: new Date().toISOString(), by: "journal " + appVersion(), on, settings };
+      const doc = { version: 1, at: new Date().toISOString(), by: "journal " + appVersion(), on, settings,
+        offer: (offer || now.offer).map(x => Object.assign({}, x, { text: botCustomSetup(x).chips.join(", ") })), fx: +botFxInr().toFixed(4) };
+      if (now.rawFriend) doc.friend = now.rawFriend; // the friend's last request: the server counts it once (second_access.py)
       const body = { message: "Second account: " + (on ? "on" : "off") + " [skip ci]", content: b64encode(JSON.stringify(doc, null, 1) + "\n"), branch: syncCfg().branch || "main" };
       if (now.sha) body.sha = now.sha;
       const res = await syncApi("/contents/" + AC2_SET, { method: "PUT", body: JSON.stringify(body) });
@@ -31192,7 +31207,7 @@
       h += '<p class="text-[10px] text-slate-500">Read ' + new Date(ac2.read).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + '. <button type="button" id="ac2Again" class="underline" onclick="ac2Kick(true)">Read again</button></p>';
       // the strategy
       h += '<div class="text-slate-300 font-semibold">Strategy</div>';
-      h += w.custom.length ? '<div class="bot-addl" id="ac2Strats">' + w.custom.map(x => '<div class="ba-r" data-ac2strat="' + esc(x.id) + '"><div class="ba-t"><b>' + esc(x.name) + '</b><span>' + esc(botCustomSetup(x).chips.join(' · ')) + '</span></div><div class="ba-b"><button type="button" class="bot-tog" onclick="ac2Drop(\'' + esc(x.id) + '\')">Remove</button></div></div>').join('') + '</div>'
+      h += w.offer.length ? '<div class="bot-addl" id="ac2Strats">' + w.offer.map(x => [x, w.custom.some(y => y.id === x.id)]).map(([x, used]) => '<div class="ba-r" data-ac2strat="' + esc(x.id) + '"><div class="ba-t"><b>' + esc(x.name) + '</b><span>' + esc(botCustomSetup(x).chips.join(' · ')) + '</span>' + (used ? '' : '<span class="ba-no">Switched off: it takes no trades</span>') + '</div><div class="ba-b">' + (used ? '' : '<button type="button" class="bot-tog on" onclick="ac2Back(\'' + esc(x.id) + '\')">Use again</button> ') + '<button type="button" class="bot-tog" onclick="ac2Drop(\'' + esc(x.id) + '\')">Remove</button></div></div>').join('') + '</div>'
         : '<p id="ac2None" class="text-[12px] text-slate-400">None picked. It takes one of your saved strategies, as a copy: changing the saved one later does not change it here.</p>';
       h += '<button type="button" id="ac2AddBtn" class="bot-tog on" aria-expanded="' + ac2AddOpen + '" onclick="ac2AddOpen=!ac2AddOpen;renderAc2()">' + (w.custom.length ? '+ Another strategy' : 'Pick a strategy') + '</button>' + (ac2AddOpen ? ac2AddHtml(w.custom) : '');
       // risk and limits
@@ -31206,7 +31221,7 @@
       if (pct > 5) h += '<p id="ac2RiskWarn" class="text-[11px] text-amber-300">Risk is ' + (+pct.toFixed(1)) + '% of its wallet: 10 losses in a row would take about ' + Math.min(100, Math.round(pct * 10)) + '% of it.</p>';
       const ch = ac2Changed(), errs = ac2Errs(w);
       if (errs.length) h += '<p id="ac2Errs" class="text-[11px] text-rose-300">' + errs.map(esc).join('<br>') + '</p>';
-      if (ch.length) h += '<p id="ac2Pend" class="text-[11px] text-amber-300">Not saved yet: ' + esc(ch.map(x => x === 'custom' ? 'strategy' : (BOT_LABEL[x] || x).toLowerCase()).join(', ')) + '</p>';
+      if (ch.length) h += '<p id="ac2Pend" class="text-[11px] text-amber-300">Not saved yet: ' + esc(ch.filter(x => x !== 'offer' || !ch.includes('custom')).map(x => x === 'custom' || x === 'offer' ? 'strategy' : (BOT_LABEL[x] || x).toLowerCase()).join(', ')) + '</p>';
       const btn = 'px-3 py-1.5 font-bold rounded disabled:opacity-40 ';
       h += '<div class="flex flex-wrap gap-2 pt-2 border-t border-terminal-border"><button type="button" id="ac2Save" onclick="ac2Save(' + on + ')" class="' + btn + 'bg-amber-500 text-black"' + (ch.length && !errs.length && !ac2.err ? '' : ' disabled') + '>Save</button>'
         + (on ? '<button type="button" id="ac2Off" onclick="ac2Save(false)" class="' + btn + 'bg-rose-500 text-black">Turn off</button>'
@@ -31216,7 +31231,71 @@
         + l.trades.slice(0, 50).map(t => { const c = t.r > 0 ? 'text-emerald-400' : t.r < 0 ? 'text-rose-400' : ''; return '<tr class="border-t border-terminal-border"><td class="py-1 pr-3">' + esc(balTimeText((t.fill || t.placed) * 1000)) + '</td><td class="pr-3">' + esc(botCoinOf(t.pair)) + (t.side === 'short' ? ' short' : ' long') + '</td><td class="pr-3">' + esc(t.cname || '') + '</td><td class="pr-3 text-right mono-num ' + c + '">' + (t.status === 'open' ? 'open' : t.r == null ? '—' : rfmt(t.r)) + '</td><td class="text-right mono-num ' + c + '">' + (t.status === 'open' || t.pnl == null ? '—' : botSMoney(t.pnl)) + '</td></tr>'; }).join('') + '</tbody></table></div>'
         + (l.trades.length > 50 ? '<p class="text-[10px] text-slate-500">The newest 50 of ' + l.trades.length + '.</p>' : '');
       if (l && l.seen.some(x => !x.traded)) h += '<details id="ac2Seen"><summary class="text-slate-400 cursor-pointer">Last alerts and why it passed</summary><div class="text-[11px] text-slate-400 leading-relaxed mt-1">' + l.seen.map(x => esc(balTimeText(x.t * 1000) + ' · ' + x.sym + ' ' + x.what + ' · ' + x.why)).join('<br>') + '</div></details>';
+      h += friendHtml();
       host.innerHTML = h; watchStatRows(host);
+    }
+    /* =================== THE FRIEND'S OWN LOGIN (v12.49) ===================
+       lakky, 2027-01-02: "add an secondary guest user i mean it will only see auto trades nothing more than that so it can track
+       result of its own account ... second guest user he will only manage its own account".
+       It opens account.html, a page of its own, with a token for one private repository, second-account, that holds nothing but that
+       account. Whoever can read trading-journal can read every trade, so that token must not open it: friendBad asks GitHub.
+       The server carries the friend's changes here (trading-journal tools/second_access.py), checked. Nothing is kept here. */
+    const FRIEND_TAG = "VA1.", FRIEND_AAD = "victus-account-1";
+    function friendRepo() { return String(syncCfg().repo || "").split("/")[0] + "/second-account"; }
+    function friendHtml() {
+      const f = ac2.friend, t = f && Date.parse(f.at);
+      return '<div id="ac2Friend" class="space-y-1.5 pt-3 border-t border-terminal-border"><div class="flex items-center justify-between gap-3"><div class="text-slate-300 font-semibold">Your friend\'s login</div><button type="button" id="ac2FriendBtn" class="bot-tog on" onclick="openFriend()">Make a link</button></div>'
+        + '<p class="text-slate-400 text-[11px] leading-relaxed">Your friend gets a page of their own with this account only: its results, on / off, risk and limits, and the strategies listed above. They can\'t see or change anything of yours.</p>'
+        + (t ? '<p id="ac2FriendLast" class="text-[11px] text-slate-400">Their last change: ' + esc(balTimeText(f.at)) + (f.ok ? '' : ', refused (' + esc(f.why) + ')') + '</p>' : '')
+        + '<p class="text-slate-500 text-[11px]">To end it, delete their token on <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener" class="text-sky-400 hover:underline">GitHub</a>. The bot goes on with the last settings.</p></div>';
+    }
+    // "" when this token opens the friend's repository, can write there, and opens nothing else of yours. The write it tries names
+    // a version that never existed, so GitHub changes nothing: 409 or 422 = it could write, 403 or 404 = it can't.
+    async function friendBad(token) {
+      const c = Object.assign({}, syncCfg(), { token }), repo = friendRepo(), g = Object.assign({}, c, { repo });
+      if (!/^github_pat_/.test(token)) return "Use a fine-grained token (it starts with github_pat_). The older kind opens every repository.";
+      const mine = await devApi(c, "", { cache: "no-store" });
+      if (mine.status === 401) return "GitHub doesn't know this token. Paste it again in full.";
+      if (mine.status !== 403 && mine.status !== 404) return "This token can open " + c.repo + ", with all your trades. Make one that has only " + repo + " selected.";
+      const got = await devApi(g, "", { cache: "no-store" });
+      if (!got.ok) return "This token can't open " + repo + ". Select that repository.";
+      if ((await got.json()).private !== true) return repo + " is not private. Make it private first.";
+      const all = await fetch("https://api.github.com/user/repos?visibility=private&per_page=100", { cache: "no-store", headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" } });
+      const list = all.ok ? await all.json() : null;
+      if (!Array.isArray(list)) return "Couldn't check what else this token opens (GitHub " + all.status + "). Try again.";
+      const more = list.find(x => x && x.private && String(x.full_name).toLowerCase() !== repo.toLowerCase());
+      if (more) return "This token also opens " + more.full_name + ". Make one that has only " + repo + " selected.";
+      const put = await devApi(g, "/contents/token-check.json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: "Token check", content: b64encode("{}"), sha: "0".repeat(40) }) });
+      if (put.status === 409 || put.status === 422) return "";
+      return put.status === 403 || put.status === 404 ? "This token can't save. Set Contents to Read and write." : "GitHub answered " + put.status + ". Try again.";
+    }
+    async function friendMake(token) {
+      const why = await friendBad(token); if (why) return { why };
+      const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", pass = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => abc[b % 32]).join(""), salt = crypto.getRandomValues(new Uint8Array(16));
+      const sealed = await lockSeal(await lockKdf(pass, salt, LOCK_ROUNDS), { r: friendRepo(), t: token }, FRIEND_AAD);
+      const base = /^https?:$/.test(location.protocol) ? new URL("account.html", location.origin + location.pathname).href : "https://victus2034.github.io/journal/account.html";
+      return { name: "your friend", link: base + "#" + FRIEND_TAG + [b64u(salt), LOCK_ROUNDS, sealed.i, sealed.c].join("."), pass: pass.replace(/(.{4})(?=.)/g, "$1-"), friend: true };
+    }
+    function openFriend() {
+      if (!syncReady() || guestOn()) return;
+      openModalSheet("Your friend's login", body => {
+        body.innerHTML = `<div class="space-y-1.5 text-[11px] leading-relaxed text-slate-300">
+            <div>1. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="text-sky-400 hover:underline">Make a new token</a>: Only select repositories, <b>second-account only</b>. Permissions: Contents, <b>Read and write</b>.</div>
+            <div>2. Add that token on <a href="https://github.com/${esc(syncCfg().repo)}/settings/secrets/actions/new" target="_blank" rel="noopener" class="text-sky-400 hover:underline">GitHub</a> as the secret <b>SECOND_ACCOUNT_TOKEN</b>, so the bot can serve their page.</div>
+            <div>3. Paste the same token here. It goes into the link, locked with a passcode, and is not kept in this journal.</div></div>
+          <label for="mFriendTok" class="text-slate-400 block">Token for second-account</label>
+          <input type="password" id="mFriendTok" autocomplete="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Paste token" class="w-full bg-[#070A11] border border-terminal-border p-2 rounded text-white">
+          <p id="mFriendErr" role="alert" class="text-rose-300 text-[11px] hidden"></p>`;
+      }, () => {
+        const tok = document.getElementById("mFriendTok"), err = document.getElementById("mFriendErr"), btn = document.getElementById("modalSheetSaveBtn"), t = tok.value.trim();
+        const say = x => { btn.disabled = false; btn.innerText = "Make the link"; err.innerText = x; err.classList.remove("hidden"); };
+        if (!t) { tok.focus(); return false; }
+        if (t === syncCfg().token) { say("That is your own token, which opens all your trades. Make a separate one."); return false; }
+        btn.disabled = true; btn.innerText = "Checking…";
+        friendMake(t).then(x => { if (x.why) say(x.why); else guestShow(x); }, e => say("Couldn't do it (" + String((e && e.message) || e).slice(0, 80) + ")."));
+        return false;
+      });
+      document.getElementById("modalSheetSaveBtn").innerText = "Make the link";
     }
     // The venue and coin of a bot order or a trade, in one spelling: "delta|AVAXUSD", "coindcx|INJUSDT".
     function botSymKey(s) { return String(s || "").toUpperCase().replace(/^DELTA:/, "").replace(/^B-/, "").replace(/[^A-Z0-9]/g, ""); }
@@ -31674,6 +31753,7 @@
     // change the first (12.30 -> 13.0). `date` is the day it went live. `was` is the number it had until the renumbering
     // (v.489), which the comments in this file and the README use; new updates have none.
     const CHANGELOG = [
+      { v: '12.49', pr: 407, title: 'A login for your friend', date: '2027-01-02', pts: ['Settings → Auto trade → Second account → Make a link: your friend gets a page of their own with that account only. They see its results and can turn it on or off and change its risk, limits and strategies.', 'They can only switch on strategies you put on that page. Nothing of yours is on their page, and their login does not open your journal.'] },
       { v: '12.48', pr: 406, title: 'The bot on a second CoinDCX account', date: '2027-01-02', pts: ['New page: Settings → Auto trade → Second account. The bot can trade another CoinDCX account on its own saved strategy, with its own risk, kill switch and limits.', 'It is off until you turn it on. Its trades and wallet show only on that page: your Dashboard, goals, Analysis and your own bot do not change.'] },
       { v: '12.47', pr: 404, title: 'Live vs backtest, trade by trade', date: '2027-01-01', pts: ['Signals → Auto trade → Trade by trade puts every live bot trade beside the backtest of its own alert: entry, exit, costs and R, the gap, and where it comes from.', 'Each trade is played with the rules the bot had when it placed it, so trades of strategies you turned off count too. Real prices, fees and funding come from CoinDCX.', 'Trades closed by hand or by the exchange stand apart. The old list is under Missed or extra. Nothing changes on the live bot.'] },
       { v: '12.46', pr: 405, title: 'iPhone: a long press no longer marks text', date: '2027-01-01', pts: ['Holding a finger on the page no longer selects words in blue, on an iPhone or iPad. Boxes you type in and codes to copy still can.'] },

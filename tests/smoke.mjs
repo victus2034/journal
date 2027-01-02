@@ -15702,7 +15702,8 @@ async function secondAccountRun(seed) {
     if (m && req.method() === 'PUT') {
       const b = JSON.parse(req.postData()); if (putFail) return route.fulfill({ status: putFail, headers: h, body: '{}' });
       if ((f ? f.sha : undefined) !== b.sha) return route.fulfill({ status: 409, headers: h, body: '{}' });
-      puts.push([m[1], JSON.parse(Buffer.from(b.content, 'base64').toString('utf8'))]); put(m[1], puts.at(-1)[1]);
+      const d = JSON.parse(Buffer.from(b.content, 'base64').toString('utf8')); put(m[1], d);
+      if (m[1] !== 'devices.json') puts.push([m[1], d]); // the device check-in saves its own list, at any moment
       return route.fulfill({ status: 200, headers: h, body: JSON.stringify({ content: { sha: files[m[1]].sha } }) });
     }
     return f ? route.fulfill({ status: 200, headers: h, body: JSON.stringify({ sha: f.sha, content: Buffer.from(f.text).toString('base64') }) }) : route.fulfill({ status: 404, headers: h, body: '{}' });
@@ -15775,6 +15776,87 @@ async function secondAccountRun(seed) {
   } catch (e) { errs.push('stopped: ' + e.message.slice(0, 400)); }
   await ctx.close();
   if (errs.length) { console.log('FAIL second account'); errs.forEach(e => failures.push('second account\n     ' + e)); } else console.log('ok   second account');
+}
+// The friend's login to the second account (v12.49): made on your page, opened on account.html, and nothing of yours within reach.
+async function friendLoginRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const NOW = Math.floor(Date.now() / 1000), SECRET = 'github_pat_friend', files = {}, hits = [], put = (k, o) => { files[k] = { text: typeof o === 'string' ? o : JSON.stringify(o), sha: 's' + Math.random() }; };
+  let open = ['victus/second-account'], canWrite = true, isPrivate = true, dead = false, offline = false;
+  const api = route => {
+    const req = route.request(), h = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, tok = (req.headers().authorization || '').replace('Bearer ', ''), u = new URL(req.url()), say = (status, o) => route.fulfill({ status, headers: h, body: JSON.stringify(o || {}) });
+    if (offline) return route.abort();
+    hits.push([tok, req.method(), u.pathname]);
+    if (tok === 'github_pat_unknown' || dead && tok === SECRET) return say(401);
+    const mine = tok === 'tok' ? ['victus/sync'] : open;
+    if (u.pathname === '/user/repos') return say(200, mine.map(x => ({ full_name: x, private: true })));
+    const m = /^\/repos\/([^/]+\/[^/]+)(?:\/contents\/([\w.-]+))?$/.exec(u.pathname); if (!m || !mine.includes(m[1])) return say(404);
+    if (!m[2]) return say(200, { private: isPrivate });
+    const k = m[1] + '/' + m[2], f = files[k];
+    if (req.method() === 'PUT') { const b = JSON.parse(req.postData()); if (tok !== 'tok' && !canWrite) return say(403); if ((f ? f.sha : undefined) !== b.sha) return say(409); put(k, Buffer.from(b.content, 'base64').toString('utf8')); return say(200, { content: { sha: files[k].sha } }); }
+    return f ? say(200, { sha: f.sha, content: Buffer.from(f.text).toString('base64') }) : say(404);
+  };
+  const seeded = JSON.parse(JSON.stringify(seed)); seeded.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
+  const set = k => JSON.parse(files[k].text), txt = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata' }), ctx2 = await browser.newContext({ viewport: { width: 393, height: 852 }, timezoneId: 'Asia/Kolkata', deviceScaleFactor: process.env.SHOT ? 2 : 1, colorScheme: 'dark' });
+  const dialogs = []; let answer = true;
+  for (const c of [ctx, ctx2]) { await c.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.github.com/'), r => r.abort()); await c.route('https://api.github.com/**', api); c.on('page', p => { p.on('pageerror', e => errs.push('page error: ' + e.message)); p.on('dialog', d => { dialogs.push(d.message()); answer ? d.accept() : d.dismiss(); }); }); }
+  await ctx.addInitScript(s => { if (location.protocol !== 'about:' && !sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seeded));
+  try {
+    // 1. Your page: a strategy goes on, and is on offer with its rules in words.
+    const page = await ctx.newPage(); await page.goto(base, { waitUntil: 'load' });
+    await page.evaluate(() => { setSigKind('trendline'); Object.assign(state.ui, { sigTgt: '2R', sigSl: { mode: 'body', gap: 1, pct: 2 } }); renderSignalsTable(); slotSave(); openSettings('bot', 'acct2'); });
+    await page.waitForFunction(() => ac2); await page.click('#ac2AddBtn'); await page.click('[data-ac2slot="trendline1"] button'); await page.click('#ac2Save'); await page.waitForFunction(() => !ac2Busy && ac2.sha);
+    const S = 'victus/sync/bot_settings_2.json', A = 'victus/second-account/account.json', R = 'victus/second-account/request.json', id = set(S).settings.custom[0].id;
+    check(set(S).on === false && set(S).offer.length === 1 && /Exit 2R/.test(set(S).offer[0].text) && set(S).fx > 50 && !('text' in set(S).settings.custom[0]), 'the file carries the offer: ' + JSON.stringify(set(S)).slice(0, 200));
+    // 2. A token that opens anything of yours is refused.
+    const link = async tok => { await page.evaluate(() => openFriend()); await page.fill('#mFriendTok', tok); await page.click('#modalSheetSaveBtn'); await page.waitForFunction(() => document.getElementById('mGuestLink') || (document.getElementById('mFriendErr') && !document.getElementById('mFriendErr').classList.contains('hidden') && !document.getElementById('modalSheetSaveBtn').disabled)); return txt(page, '#mFriendErr'); };
+    check(/your own token/.test(await link('tok')), 'your own token'); check(/older kind/.test(await link('ghp_classic')), 'a classic token'); check(/doesn't know/.test(await link('github_pat_unknown')), 'an unknown token');
+    open = ['victus/second-account', 'victus/sync']; check(/all your trades/.test(await link(SECRET)), 'a token that opens the journal');
+    open = ['victus/second-account', 'victus/exam-journal']; check(/also opens victus\/exam-journal/.test(await link(SECRET)), 'a token that opens another repository');
+    open = []; check(/can't open victus\/second-account/.test(await link(SECRET)), 'a token without it'); open = ['victus/second-account'];
+    isPrivate = false; check(/not private/.test(await link(SECRET)), 'a public repository'); isPrivate = true; canWrite = false; check(/can't save/.test(await link(SECRET)), 'a read-only token'); canWrite = true;
+    check(await link(SECRET) === '', 'the right token'); const url = await page.$eval('#mGuestLink', e => e.value), pass = await page.$eval('#mGuestCode', e => e.value);
+    check(url.startsWith(base + 'account.html#VA1.') && !url.includes(SECRET) && !/github/.test(url), 'the link: ' + url.slice(0, 60)); check(!(await page.evaluate(() => JSON.stringify(localStorage))).includes(SECRET), 'the token is not kept in the journal');
+    // 3. The friend: wrong passcode, then in. Nothing of the journal is in that page.
+    hits.length = 0;
+    const fr = await ctx2.newPage(); await fr.goto(url, { waitUntil: 'load' });
+    check(!/#/.test(fr.url()) && !hits.some(x => x[0] !== 'tok'), 'the link leaves the address bar'); await fr.fill('#pass', 'AAAA-BBBB-CCCC'); await fr.click('#go'); await fr.waitForSelector('#err'); check(/Wrong passcode/.test(await txt(fr, '#err')) && !hits.some(x => x[0] !== 'tok'), 'wrong passcode');
+    await fr.fill('#pass', pass.toLowerCase()); await fr.click('#go'); await fr.waitForSelector('#leave'); await fr.waitForFunction(() => err); check(/not connected this account yet/.test(await txt(fr, '#err')), 'before the server has written: ' + await txt(fr, '#err'));
+    const offer = [{ id, name: 'TL 2R', text: 'CRYPTO 1D, Exit 2R', on: true }, { id: 'cbbb', name: 'Fib <img src=x onerror=alert(1)>', text: 'B', on: false }];
+    const acc = o => Object.assign({ version: 1, at: NOW, base: set(S).at, on: false, fx: 100, settings: { risk: null, maxLev: 20, killR: 15, maxSidePerDay: 5, newsMin: 30 }, offer, answer: null,
+      bot: { on: false, why: 'turned off', error: '', bad: [], wallet: { inr: 9930, usd: null, at: NOW }, realized: 2.5, down: 0, limit: null, tripped: false, closed: 1, wins: 1, r: 1.25, seen: [{ t: NOW, coin: 'XRP', why: 'too late' }],
+        trades: [{ coin: 'ETH', side: 'long', status: 'open', strat: 'TL 2R', t: NOW - 50, r: null, pnl: null }, { coin: 'SOL', side: 'short', status: 'closed', strat: 'TL 2R', t: NOW - 9000, r: 1.25, pnl: 2.5 }] } }, o);
+    const again = async () => { await fr.evaluate(() => read()); await fr.waitForFunction(() => !busy); };
+    put(A, acc()); await again();
+    check(await txt(fr, '#tag') === 'Off' && /₹9,930/.test(await txt(fr, '#nums')) && /\+₹250 1 closed · 1W 0L/.test(await txt(fr, '#nums')) && /SOL Short \+1\.25R \+₹250/.test(await txt(fr, '#trades')), 'its numbers: ' + await txt(fr, '#nums') + ' ' + await txt(fr, '#trades'));
+    check(!await fr.$('#offer img') && /<img/.test(await txt(fr, '#offer')), 'a name is never run as a page');
+    // 4. Turning on: risk, a strategy, a yes; then only request.json is written, and it waits for the bot.
+    await fr.click('#on'); check(/Set the risk/.test(await txt(fr, '#note')), 'no risk'); await fr.fill('#n-risk', '5000'); await fr.dispatchEvent('#n-risk', 'change'); check(/₹10\.00 to ₹2,500/.test(await txt(fr, '#bad')) && await fr.$eval('#on', b => b.disabled), 'too much risk: ' + await txt(fr, '#bad'));
+    await fr.fill('#n-risk', '200'); await fr.dispatchEvent('#n-risk', 'change'); check(/2% of the wallet/.test(await txt(fr, '#app')), 'risk as a share'); await fr.click('[data-pick="' + id + '"]'); await fr.click('#on'); check(/Switch a strategy on/.test(await txt(fr, '#note')) && !files[R], 'no strategy'); await fr.click('[data-pick="' + id + '"]');
+    answer = false; await fr.click('#on'); await fr.waitForTimeout(100); check(!files[R] && /real money/.test(dialogs.at(-1)), 'No sends nothing'); answer = true; await fr.click('#on'); await fr.waitForFunction(() => sent && !busy);
+    const q = set(R); check(q.on === true && q.risk === 2 && q.base === set(S).at && q.picks.length === 1 && q.picks[0] === id && /^[a-z0-9]{16}$/.test(q.id), 'the request: ' + JSON.stringify(q)); check(/picks it up/.test(await txt(fr, '#note')) && await txt(fr, '#tag') === 'Off', 'it waits');
+    // 5. The answer: refused keeps what was typed, done clears it.
+    put(A, acc({ answer: { id: q.id, ok: false, why: 'the settings were changed in between' } })); await again(); check(/Not changed: the settings were changed/.test(await txt(fr, '#note')) && await fr.$eval('#n-risk', e => e.value) === '200', 'refused: ' + await txt(fr, '#note'));
+    await fr.click('#on'); await fr.waitForFunction(() => sent && !busy); const live = { on: true, settings: Object.assign(acc().settings, { risk: 2 }), bot: Object.assign(acc().bot, { on: true, why: '', limit: 30 }) };
+    put(A, acc(Object.assign({ answer: { id: set(R).id, ok: true, why: '' } }, live))); await again(); check(/^Done/.test(await txt(fr, '#note')) && await txt(fr, '#tag') === 'Trading' && !await fr.evaluate(() => changed().length), 'done: ' + await txt(fr, '#note') + ' ' + await txt(fr, '#tag'));
+    if (process.env.SHOT) for (const [w, c] of [[393, 'dark'], [393, 'light'], [1366, 'light']]) { await fr.setViewportSize({ width: w, height: 1000 }); await fr.emulateMedia({ colorScheme: c }); await fr.waitForTimeout(100); await fr.screenshot({ path: process.env.SHOT + '/friend-' + w + '-' + c + '.png', fullPage: true }); }
+    // 6. Off works with a wrong number typed, and sends nothing but off.
+    await fr.fill('#n-maxLev', '500'); await fr.dispatchEvent('#n-maxLev', 'change'); await fr.click('#off'); await fr.waitForFunction(() => sent && !busy); check(JSON.stringify(Object.keys(set(R)).sort()) === '["base","id","on","version"]' && set(R).on === false, 'off: ' + JSON.stringify(set(R)));
+    // 7. It fits; a broken file and no internet show as such; a deleted token closes it.
+    for (const w of [360, 393, 820, 1366]) { await fr.setViewportSize({ width: w, height: 900 }); const o = await fr.evaluate(() => document.documentElement.scrollWidth - innerWidth); check(o <= 0, 'fits at ' + w + ': ' + o); }
+    put(A, '{"on": tr'); await again(); check(/does not read/.test(await txt(fr, '#err')) && /9,930/.test(await txt(fr, '#nums')), 'broken file'); offline = true; await again(); check(/offline/.test(await txt(fr, '#err')), 'offline'); offline = false;
+    put(A, acc(live)); await fr.reload(); await fr.waitForSelector('#nums'); check(await txt(fr, '#tag') === 'Trading', 'stays open after a reload');
+    check(hits.filter(x => x[0] === SECRET).every(x => /^\/repos\/victus\/second-account\/contents\/(account|request)\.json$/.test(x[2])), 'the friend\'s page asks for its own two files only');
+    check((await fr.evaluate(() => Object.keys(localStorage).join())) === 'va2.login' && !/Signals|Dashboard|journal\.json/.test(await fr.content()), 'nothing of the journal is there');
+    dead = true; await again(); check(/has ended/.test(await txt(fr, '#err')) && await fr.evaluate(() => localStorage.length) === 0, 'a deleted token closes it');
+    // 8. Back on your page: what the friend did shows, one they switched off can be used again, Remove takes it away, and their last request stays in the file.
+    const d = set(S); put(S, Object.assign(d, { by: 'friend', at: new Date().toISOString(), friend: { id: 'request1', ok: false, why: 'kill switch: 0 to 100', at: new Date().toISOString() }, settings: Object.assign(d.settings, { custom: [] }) }));
+    await page.evaluate(() => { closeModalSheet(); return ac2Kick(true); }); check(/refused \(kill switch/.test(await txt(page, '#ac2FriendLast')) && /Switched off/.test(await txt(page, '#ac2Strats')), 'the friend\'s last change: ' + await txt(page, '#ac2FriendLast'));
+    await page.click('#ac2Strats >> text=Use again'); await page.click('#ac2Save'); await page.waitForFunction(() => !ac2Busy && !ac2Changed().length); check(set(S).settings.custom[0].id === id && set(S).friend.id === 'request1' && set(S).offer.length === 1, 'used again');
+    await page.click('#ac2Strats >> text=Remove'); await page.click('#ac2Save'); await page.waitForFunction(() => !ac2Busy && !ac2Changed().length); check(!set(S).settings.custom.length && !set(S).offer.length, 'Remove takes it off the offer too');
+  } catch (e) { errs.push('stopped: ' + e.message.slice(0, 500)); }
+  await ctx.close(); await ctx2.close();
+  if (errs.length) { console.log('FAIL friend login'); errs.forEach(e => failures.push('friend login\n     ' + e)); } else console.log('ok   friend login');
 }
 async function botSettingsRun(seed) {
   const errs = [];
@@ -18954,7 +19036,7 @@ const CHECKS = [
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, slotMarketRun, deleteAlertsRun, fibLevelsRun, bestAllAlertsRun, nseWalkRun, bestClimbRun, alertLoadRun, fallRun, multiPickRun,
-  weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, secondAccountRun, marketDayRun,
+  weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, secondAccountRun, friendLoginRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, periodFibRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, screenCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
