@@ -15688,6 +15688,94 @@ async function botTagRun(seed) {
 // is (risk, open trades, kill switch, sizing); the form keeps a draft the Auto trade tab plays, refuses what the bot
 // would refuse, and Save writes bot_settings.json (only what differs from the bot's own) after one confirm; the bot's
 // answer (used / refused) shows next read; Restart kill switch and Back to bot defaults write the file as the bot reads it.
+// A second CoinDCX account (v12.48): its own page, file and state; off until turned on; nothing of it in the journal's own numbers.
+async function secondAccountRun(seed) {
+  const errs = [], check = (ok, msg) => { if (!ok) errs.push(msg); };
+  const NOW = Math.floor(Date.now() / 1000), files = {}, puts = []; let putFail = 0;
+  const put = (k, o) => { files[k] = { text: typeof o === 'string' ? o : JSON.stringify(o), sha: 's' + Math.random() }; };
+  const seeded = JSON.parse(JSON.stringify(seed));
+  seeded.sync = { token: 'tok', repo: 'victus/sync', branch: 'main', auto: false, lastAt: '', lastSha: '' };
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, timezoneId: 'Asia/Kolkata', deviceScaleFactor: process.env.SHOT ? 2 : 1 });
+  await ctx.route(url => !url.href.startsWith(base) && !url.href.startsWith('https://api.github.com/'), r => r.abort());
+  await ctx.route('https://api.github.com/**', route => {
+    const req = route.request(), h = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' }, m = /\/repos\/victus\/sync\/contents\/([\w.]+)/.exec(req.url()), f = m && files[m[1]];
+    if (m && req.method() === 'PUT') {
+      const b = JSON.parse(req.postData()); if (putFail) return route.fulfill({ status: putFail, headers: h, body: '{}' });
+      if ((f ? f.sha : undefined) !== b.sha) return route.fulfill({ status: 409, headers: h, body: '{}' });
+      puts.push([m[1], JSON.parse(Buffer.from(b.content, 'base64').toString('utf8'))]); put(m[1], puts.at(-1)[1]);
+      return route.fulfill({ status: 200, headers: h, body: JSON.stringify({ content: { sha: files[m[1]].sha } }) });
+    }
+    return f ? route.fulfill({ status: 200, headers: h, body: JSON.stringify({ sha: f.sha, content: Buffer.from(f.text).toString('base64') }) }) : route.fulfill({ status: 404, headers: h, body: '{}' });
+  });
+  await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tapeAndTarget.v2', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seeded));
+  const page = await ctx.newPage(); page.on('pageerror', e => errs.push('page error: ' + e.message));
+  const dialogs = []; let answer = true; page.on('dialog', d => { dialogs.push(d.message()); answer ? d.accept() : d.dismiss(); });
+  const txt = sel => page.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+  const again = async () => { await page.evaluate(() => ac2Kick(true)); };
+  const badge = () => txt('#ac2Badge'), off = sel => page.$eval(sel, b => b.disabled).catch(() => 'none');
+  const own = () => page.evaluate(() => JSON.stringify([state.trades.length, state.accounts, state.backtest || null, state.ui.botLive || null, state.ui.botSaved && state.ui.botSaved.settings, botOrders().length]));
+  const idle = () => page.waitForFunction(() => !ac2Busy);
+  try {
+    await page.goto(base, { waitUntil: 'load' });
+    // a trendline strategy with a live version in slot 1
+    await page.evaluate(() => { setSigKind('trendline'); Object.assign(state.ui, { sigTgt: '2R', sigSl: { mode: 'body', gap: 1, pct: 2 } }); renderSignalsTable(); slotSave(); });
+    await page.evaluate(() => openSettings('bot', 'acct2')); await page.waitForFunction(() => ac2);
+    const before = await own();
+    // 1. No key yet: how to connect, and it can't be turned on.
+    check(/^no key yet$/i.test(await badge()), 'no state file: ' + await badge());
+    check(/COINDCX_API_KEY_2/.test(await txt('#ac2Steps')) && /withdrawals off/.test(await txt('#ac2Steps')) && /52\.64\.195\.76/.test(await txt('#ac2Steps')), 'the steps to connect');
+    check(await off('#ac2On') === true, 'no turning on without a key');
+    // 2. Connected and off: the wallet, nothing traded.
+    const acct = o => Object.assign({ version: 1, realized: 0, orders: {}, events: [], account: { name: 'Second account', on: false, since: null, why: 'turned off' }, wallet: { at: NOW, INR: 9930 } }, o);
+    put('coindcx_live_state_2.json', acct()); await again();
+    check(/^off$/i.test(await badge()) && /₹9,930/.test(await txt('#ac2Now')), 'off with its wallet: ' + await badge() + ' ' + await txt('#ac2Now'));
+    // 3. Turning on needs a risk and a strategy.
+    await page.click('#ac2On'); check(!dialogs.length && !puts.length, 'no risk: nothing asked, nothing sent');
+    await page.fill('[data-ac2="risk"]', '2'); await page.dispatchEvent('[data-ac2="risk"]', 'change');
+    await page.click('#ac2On'); check(!puts.length, 'no strategy: nothing sent');
+    check(/2% of its wallet/.test(await txt('[data-ac2row="risk"]')), 'risk of $2 on a $100 wallet (9,930 / 99.3): ' + await txt('[data-ac2row="risk"]'));
+    await page.click('#ac2AddBtn'); await page.click('[data-ac2slot="trendline1"] button');
+    check((await page.$$('[data-ac2strat]')).length === 1, 'the strategy is picked');
+    answer = false; await page.click('#ac2On'); await idle(); check(!puts.length && /real money, not yours/.test(dialogs.at(-1) || ''), 'No in the confirm sends nothing');
+    answer = true; await page.click('#ac2On'); await idle(); await page.waitForFunction(() => ac2.on);
+    const [name, doc] = puts[0] || [];
+    check(name === 'bot_settings_2.json' && doc.on === true && doc.settings.risk === 2 && doc.settings.killR === 15 && doc.settings.custom.length === 1 && doc.settings.custom[0].bot.target === 2 && doc.settings.custom[0].bot.kind === 'trendline', 'the file: ' + name + ' ' + JSON.stringify(doc).slice(0, 300));
+    check(/turning on/i.test(await badge()), 'waits for the bot: ' + await badge());
+    // 4. Trading: its own numbers here.
+    const o = (id, x) => [id, Object.assign({ id, pair: 'B-' + id + '_USDT', side: 'short', setup: 'custom', setup_name: 'RS breaks', placed_ts: NOW - 9000, fill_ts: NOW - 9000, entry: 10, qty: 1, exchange_id: 'e' + id }, x)];
+    put('coindcx_live_state_2.json', acct({ realized: 2.5, account: { on: true, why: '' }, kill: { down: 0, limit: 30, from: 0, tripped: false },
+      orders: Object.fromEntries([o('SOL', { status: 'closed', exit_ts: NOW - 100, r: 1.25, pnl: 2.5 }), o('ETH', { status: 'open' }), o('XRP', { status: 'skipped', fill_ts: 0, sent_ts: NOW - 50, reason: 'this coin already has a bot trade' })]) })); await again();
+    check(/^trading$/i.test(await badge()) && /\+\$2\.50 1 closed · 1W 0L/.test(await txt('#ac2Now')) && /\$0\.00 \/ \$30/.test(await txt('#ac2Now')), 'its numbers: ' + await txt('#ac2Now'));
+    check((await page.$$('#ac2Trades tbody tr')).length === 2 && /SOL short RS breaks \+1\.25R \+\$2\.50/.test(await txt('#ac2Trades')), 'its trades: ' + await txt('#ac2Trades'));
+    if (process.env.SHOT) for (const w of [1366, 393]) { await page.setViewportSize({ width: w, height: 1400 }); await page.evaluate(() => { botSetCur('INR'); openSettings('bot', 'acct2'); document.querySelectorAll('[class*=toast],[id*=oast]').forEach(e => { e.style.display = 'none'; }); }); await page.waitForTimeout(300); await page.locator('#ac2Card').screenshot({ path: process.env.SHOT + '/ac2-' + w + '.png' }); await page.evaluate(() => botSetCur('USD')); }
+    check(await own() === before, 'the journal\'s own trades, books and bot are as they were');
+    check(!/RS breaks/.test(await page.evaluate(() => { switchTab('dashboard'); return document.getElementById('view-dashboard').innerText; })), 'nothing of it on the Dashboard');
+    await page.evaluate(() => openSettings('bot', 'acct2'));
+    // 5. Turn off works with a wrong value on the page, and sends only the switch.
+    await page.fill('[data-ac2="maxLev"]', '500'); await page.dispatchEvent('[data-ac2="maxLev"]', 'change');
+    check(await off('#ac2Save') === true && /1 to 50/.test(await txt('#ac2Errs')), 'a value out of its limits is not saved: ' + await txt('#ac2Errs'));
+    await page.click('#ac2Off'); await idle(); await page.waitForFunction(() => !ac2.on);
+    check(puts.at(-1)[1].on === false && puts.at(-1)[1].settings.maxLev === 20 && puts.at(-1)[1].settings.risk === 2, 'off keeps the saved settings');
+    await page.click('#ac2Discard');
+    // 6. Changed on another device in between: refused, and shown.
+    const n = puts.length; put('bot_settings_2.json', Object.assign({}, doc, { on: false, settings: Object.assign({}, doc.settings, { risk: 3 }) }));
+    await page.fill('[data-ac2="killR"]', '10'); await page.dispatchEvent('[data-ac2="killR"]', 'change'); await page.click('#ac2Save'); await idle();
+    check(puts.length === n && await page.$eval('[data-ac2="risk"]', e => e.value) === '3', 'another device\'s save is not written over');
+    await page.click('#ac2Save'); await idle(); check(puts.at(-1)[1].settings.killR === 10 && puts.at(-1)[1].settings.risk === 3 && puts.at(-1)[1].on === false, 'then both are kept');
+    // 7. A file that does not read is never written over; CoinDCX refusing the key shows.
+    const m = puts.length; put('bot_settings_2.json', '{"on": tr'); await again(); check(/not read/i.test(await badge()) && await off('#ac2On') === true, 'broken file: ' + await badge());
+    await page.evaluate(() => ac2Save(true)); check(puts.length === m, 'nothing written over it');
+    put('bot_settings_2.json', doc); put('coindcx_live_state_2.json', acct({ account_error: 'CoinDCX /positions: HTTP 401 Invalid credentials' })); await again();
+    check(/can't read the account/i.test(await badge()) && /Invalid credentials/.test(await txt('#ac2Acc')), 'a refused key: ' + await badge());
+    // 8. Rupees: typed in ₹, kept in USDT. And no sideways scroll on a phone.
+    await page.evaluate(() => { botSetCur('INR'); openSettings('bot', 'acct2'); });
+    const fx = await page.evaluate(() => botFxInr()); await page.fill('[data-ac2="risk"]', String(fx * 4)); await page.dispatchEvent('[data-ac2="risk"]', 'change');
+    check(Math.abs(await page.evaluate(() => ac2Want().risk) - 4) < 0.001, 'rupees to USDT');
+    for (const w of [393, 820, 1366]) { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(150); const o2 = await page.evaluate(() => { const c = document.getElementById('ac2Card'); return [c.getClientRects().length, c.scrollWidth - c.clientWidth, document.documentElement.scrollWidth - innerWidth]; }); check(o2[0] && o2[1] <= 1 && o2[2] <= 1, 'fits at ' + w + ': ' + o2); }
+  } catch (e) { errs.push('stopped: ' + e.message.slice(0, 400)); }
+  await ctx.close();
+  if (errs.length) { console.log('FAIL second account'); errs.forEach(e => failures.push('second account\n     ' + e)); } else console.log('ok   second account');
+}
 async function botSettingsRun(seed) {
   const errs = [];
   const check = (ok, msg) => { if (!ok) errs.push(msg); };
@@ -18866,7 +18954,7 @@ const CHECKS = [
   aiReviewRun, layoutRun, cleanRun, whatsNewRun, syncSettingsRun, exitTargetRun, stopMoveRun, partialRun,
   earlyEntryRun, wideSlRun, slTypeRun, slcLookbackRun, holdPctRun, trailRun, tgtHeadRun, sigBreakdownRun, nseCandlesRun,
   badInputRun, tgtStoreRun, droppedCoinsRun, nseSinceRun, marketSwitchRun, slotMarketRun, deleteAlertsRun, fibLevelsRun, bestAllAlertsRun, nseWalkRun, bestClimbRun, alertLoadRun, fallRun, multiPickRun,
-  weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, marketDayRun,
+  weekdayRun, lpExitRun, lpTrailRun, gradeRun, darkBwRun, filterLookRun, sigLightRun, botTagRun, botSettingsRun, secondAccountRun, marketDayRun,
   marketLookRun, marketReadsRun, btcMoveRun, honestCountRun, onePerCoinRun, btcDayCountsRun, botStopRun, liveVsBtRun, stratNameRun, walletMainRun, hideBookRun,
   hideZoneRun, periodFibRun, sideMenuRun, scrollBarRun, sigKeyKeepRun, speedRun, pushRun, numberCheckRun, screenCheckRun, weeklySummaryRun, backupRestoreRun, lockedRun, loginRun, storageFullRun, usersRun, guestRun,
   realisticRun, dcxOlderRun, mostCoinsRun, exitReasonRun, homeOpenRun,
